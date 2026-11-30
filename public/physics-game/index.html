@@ -3943,7 +3943,7 @@ item:{name:'焦耳道具店',sign:'🧪 道具店',kind:'item',items:['gel','bat
 inn:{name:'熵增旅館',sign:'🏨 旅館',kind:'inn',items:[],x:330,z:450,w:120,h:85,c:0xb07a5a,r:0x6b3d2a,note:'住宿 20G，HP 與 EN 全滿。'}};
 const HOUSES=[[-470,250,76,65,0xc48a5c,0x8b3d2b],[-430,110,72,62,0xd9c28f,0x6b4a2a],[440,250,78,66,0xa9c6d9,0x3e5f80],[470,110,72,64,0xe8d3a8,0x8b3d2b],[-260,600,80,66,0xc9a08a,0x7a3a2a],[260,600,80,68,0xb9d3a6,0x4a6b3a]].map((a,i)=>({x:a[0],z:a[1],w:a[2],h:a[3],c:a[4],r:a[5],variant:'house'+(i%3)}));
 const NPCS=[{name:'愛因斯坦',slot:'npc_chief',sz:44,x:-200,z:320,q:'einstein',body:0x7a4e9e,hat:0x5b3577,l:['歡迎來到 3D 原理鎮！','你可以拖曳滑鼠旋轉 3D 視角，或點右上角匯入 Blender 模型。','東邊森林與西邊草原有通往四大魔王的 3D 傳送門。','我最得意的公式是 E = mc²：質量和能量其實是同一種東西，可以互相轉換！','c 是光速，每秒約 30 萬公里；c² 大得驚人，所以 1 公克的質量就藏著約 9×10¹³ 焦耳的能量！','太陽每秒把約 400 萬噸的質量轉換成光和熱，這就是質能互換的威力。']},
-{name:'阿基米德',slot:'npc_smith',sz:46,x:272,z:241,q:'smith',body:0xe8e8e8,hat:0xc9a227,l:['給我一根夠長的槓桿，我能撬動整個地球！','武器的傷害 F = ma，質量越大，3D 槌子越大顆！']},
+{name:'阿基米德',slot:'npc_smith',sz:44,x:272,z:241,q:'smith',body:0xe8e8e8,hat:0xc9a227,l:['給我一根夠長的槓桿，我能撬動整個地球！','武器的傷害 F = ma，質量越大，3D 槌子越大顆！']},
 {name:'居里夫人',slot:'npc_traveler',sz:44,x:-60,z:140,q:'curie',body:0x4a8f4a,hat:0x7a5a2a,l:['史萊姆沒有摩擦力，按 2 撒砂能讓它減速。','水晶洞要用 3 聲波共振，超導龍要用 4 加熱，量子貓要先按 5 觀測。']},
 {name:'高中生',slot:'npc_student',sz:44,x:70,z:250,q:'student',body:0x223355,hat:0xd06020,l:['站在鎮中央的 3D 噴泉旁，會自動回復焦耳能量喔！','我剛在翻這本高中物理筆記，這裡的動量守恆和熱力學完全是真實運作的！']}];
 const COST={2:15,3:12,4:20,5:15,6:0},CDS={2:4,3:1.2,4:3,5:4,6:3},SKN={2:'撒砂',3:'聲波',4:'加熱',5:'觀測',6:'汲取'};
@@ -4118,21 +4118,52 @@ pivot.userData.hand=handLocal;return pivot}
 const limbs={leftArm:makeLimb('Hero_Left_Arm','Hero_Left_Hand'),rightArm:makeLimb('Hero_Right_Arm','Hero_Right_Hand'),leftLeg:makeLimb('Hero_Left_Leg','Hero_Left_Boot'),rightLeg:makeLimb('Hero_Right_Leg','Hero_Right_Boot')};
 hero.userData.customLimbs=limbs;
 if(limbs.rightArm){const wep=new THREE.Group();wep.position.copy(limbs.rightArm.userData.hand);limbs.rightArm.add(wep);hero.userData.wep=wep}}
-/* --- 高中生 NPC（精修水手服模型）：貼圖色彩校正 + 待機動畫（眨眼、呼吸、轉頭注視玩家、馬尾擺動） --- */
+/* --- NPC 繪圖與待機動畫：統一採用女高中生模型的乾淨動漫質感（線性貼圖、無低解析自身陰影斑紋、柔和無金屬反光）與待機互動 --- */
+function styleNpcMatLikeStudent(m,meshName){
+    if(!m)return m;
+    const nm=m.name||'';
+    const cm=m.clone();
+    if(cm.map){
+        cm.map=cm.map.clone();
+        cm.map.encoding=THREE.LinearEncoding;
+        cm.map.anisotropy=4;
+        cm.map.needsUpdate=true;
+    }
+    if(nm==='STU_Face')return cm;
+    if(nm.startsWith('STU_'))return cm;
+    if(nm==='vial_glow'){
+        cm.emissive.setHex(0x28d880);cm.emissiveIntensity=0.85;
+        cm.roughness=0.35;cm.metalness=0;
+    }else if(nm==='vial_glass'){
+        cm.emissive.setHex(0x000000);cm.emissiveIntensity=1;
+        cm.roughness=0.22;cm.metalness=0.05;cm.transparent=true;cm.opacity=0.62;cm.depthWrite=false;
+    }else{
+        if(cm.emissive)cm.emissive.setHex(0x000000);
+        cm.emissiveIntensity=1;
+        cm.metalness=(nm==='Mat_BootsGlossy')?0.06:0;
+        if(nm==='Mat_Skin')cm.roughness=0.66;
+        else if(nm==='Mat_HairBlack'||nm==='beard')cm.roughness=0.48;
+        else if(nm==='Mat_BootsGlossy')cm.roughness=0.32;
+        else cm.roughness=0.72;
+    }
+    if(/^(Robe|drape|Dress|tie)$/i.test(meshName||''))cm.side=THREE.DoubleSide;
+    cm.needsUpdate=true;
+    return cm;
+}
 function setupStudentRig(grp,fitted){
     const head=fitted.getObjectByName('STU_Head');
-    if(!head)return; // 使用者自行匯入的 .glb 沒有這些節點時維持靜態
-    const rig={head,chest:fitted.getObjectByName('STU_Chest'),pony:fitted.getObjectByName('STU_Pony'),face:null,
+    const rig={head,root:fitted,chest:fitted.getObjectByName('STU_Chest'),pony:fitted.getObjectByName('STU_Pony'),face:null,
         chestY:0,t:Math.random()*10,blinkT:1.5+Math.random()*2,blink:0,yaw:0,tilt:0,bodyYaw:0,swing:0};
     if(rig.chest)rig.chestY=rig.chest.position.y;
     fitted.traverse(o=>{
         if(!o.isMesh)return;
-        o.receiveShadow=false; // 1024 陰影貼圖解析度太低，會在臉與百褶裙上產生斑紋；保留投影、不接收自身陰影
-        (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
-            // 貼圖與純色材質同樣以線性取樣，臉部膚色才會與手臂、腿一致
-            if(m.map&&m.map.encoding!==THREE.LinearEncoding){m.map.encoding=THREE.LinearEncoding;m.map.anisotropy=4;m.map.needsUpdate=true;m.needsUpdate=true;}
-            if(m.name==='STU_Face')rig.face=m;
-        });
+        o.receiveShadow=false; // 1024 陰影貼圖解析度太低，會在臉與衣物上產生斑紋；保留投影、不接收自身陰影
+        const fixMat=m=>{
+            const cm=styleNpcMatLikeStudent(m,o.name);
+            if(cm&&cm.name==='STU_Face')rig.face=cm;
+            return cm;
+        };
+        o.material=Array.isArray(o.material)?o.material.map(fixMat):fixMat(o.material);
     });
     grp.userData.stuRig=rig;
 }
@@ -4142,32 +4173,37 @@ function updateNPCAnim(dt){
         const m=n.mesh,r=m&&m.userData.stuRig;
         if(!r)continue;
         r.t+=dt;
-        // 呼吸：胸口微微起伏
+        // 呼吸：胸口或整體微微起伏
         const br=Math.sin(r.t*2.1);
         if(r.chest){r.chest.position.y=r.chestY+br*0.0016;r.chest.scale.set(1+br*0.004,1,1+br*0.008);}
+        else if(r.root){r.root.scale.set(1+br*0.004,1+br*0.006,1+br*0.004);}
         // 眨眼：臉部貼圖右半是閉眼版本，偶爾連眨兩下
-        r.blinkT-=dt;
-        if(r.blinkT<=0){r.blink=0.12;r.blinkT=Math.random()<0.2?0.28:2.2+Math.random()*3;}
-        if(r.blink>0)r.blink-=dt;
-        if(r.face&&r.face.map)r.face.map.offset.x=r.blink>0?0.5:0;
+        if(r.face&&r.face.map){
+            r.blinkT-=dt;
+            if(r.blinkT<=0){r.blink=0.12;r.blinkT=Math.random()<0.2?0.28:2.2+Math.random()*3;}
+            if(r.blink>0)r.blink-=dt;
+            r.face.map.offset.x=r.blink>0?0.5:0;
+        }
         // 玩家靠近時轉頭注視；對話時整個人轉向玩家，結束後慢慢轉回原位
         const talking=Boolean(DLG&&DLG.n===n);
         let look=0,body=0;
         if(P&&mode==='field'){
             const dx=P.x-n.x,dz=P.z-n.z,d=Math.hypot(dx,dz),a=Math.atan2(dx,dz);
-            if(talking)body=a;
+            if(talking||(!r.head&&d<160))body=a;
             const rel=Math.atan2(Math.sin(a-r.bodyYaw),Math.cos(a-r.bodyYaw));
             if(d<260&&Math.abs(rel)<2.3)look=clamp(rel,-0.9,0.9);
         }
         r.bodyYaw+=Math.atan2(Math.sin(body-r.bodyYaw),Math.cos(body-r.bodyYaw))*Math.min(1,dt*(talking?5:1.5));
         m.rotation.y=r.bodyYaw;
-        const prevYaw=r.yaw;
-        r.yaw+=(look-r.yaw)*Math.min(1,dt*5);
-        r.tilt+=((talking?0.09:0)-r.tilt)*Math.min(1,dt*3);
-        r.head.rotation.set(Math.sin(r.t*0.8)*0.02,r.yaw,r.tilt+Math.sin(r.t*0.6)*0.02);
-        // 馬尾：自然擺動，轉頭時因慣性往反方向甩
-        r.swing+=(clamp(-(r.yaw-prevYaw)/Math.max(dt,1e-3)*0.08,-0.25,0.25)-r.swing)*Math.min(1,dt*6);
-        if(r.pony){r.pony.rotation.z=Math.sin(r.t*1.5)*0.045+r.swing;r.pony.rotation.x=Math.sin(r.t*1.1)*0.03;}
+        if(r.head){
+            const prevYaw=r.yaw;
+            r.yaw+=(look-r.yaw)*Math.min(1,dt*5);
+            r.tilt+=((talking?0.09:0)-r.tilt)*Math.min(1,dt*3);
+            r.head.rotation.set(Math.sin(r.t*0.8)*0.02,r.yaw,r.tilt+Math.sin(r.t*0.6)*0.02);
+            // 馬尾：自然擺動，轉頭時因慣性往反方向甩
+            r.swing+=(clamp(-(r.yaw-prevYaw)/Math.max(dt,1e-3)*0.08,-0.25,0.25)-r.swing)*Math.min(1,dt*6);
+            if(r.pony){r.pony.rotation.z=Math.sin(r.t*1.5)*0.045+r.swing;r.pony.rotation.x=Math.sin(r.t*1.1)*0.03;}
+        }
     }
 }
 const SHADOW_TEX=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
@@ -4200,19 +4236,12 @@ if(isSkinned){
     setupHeroAnimation(grp);
 }
 return grp}
-if(!isP&&slot&&CUSTOM[slot]){
-const fm=fitModel(CUSTOM[slot],size||44);grp.add(fm);
-grp.userData.custom=true;grp.userData.npc=true;
-if(slot==='npc_student')setupStudentRig(grp,fm);
-return grp}
 if(!isP){
-if(npcName==='村長'&&CUSTOM.npc_chief){
-grp.add(fitModel(CUSTOM.npc_chief,36));
-grp.userData.custom=true;
-return grp}
-if(npcName==='高中生'&&CUSTOM.npc_student){
-grp.add(fitModel(CUSTOM.npc_student,36));
-grp.userData.custom=true;
+const npcModel=(slot&&CUSTOM[slot])||CUSTOM.npc_student;
+if(npcModel){
+const fm=fitModel(npcModel,size||44);grp.add(fm);
+grp.userData.custom=true;grp.userData.npc=true;
+setupStudentRig(grp,fm);
 return grp}
 }
 const legL=box(5,12,5,0x2d2d3d);legL.position.set(-3.5,6,0);const legR=legL.clone();legR.position.x=3.5;
@@ -4842,8 +4871,9 @@ const txt=(s,x,y,sz,c,al)=>{g.font='bold '+sz+'px "Microsoft JhengHei","Segoe UI
 const bar=(x,y,w,h,v,m,c,l)=>{g.fillStyle='rgba(0,0,0,.55)';g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x,y,w*clamp(v/m,0,1),h);g.strokeStyle='rgba(255,255,255,.4)';g.strokeRect(x+.5,y+.5,w-1,h-1);if(l)txt(l,x+4,y+h-2,10)};
 function draw(){
 const ar=mode==='arena';scene.background.setHex(ar?0x18102c:P.x<-550?0x7cc8ff:P.x<550?0x9fd8ff:0x4a7562);scene.fog.color.copy(scene.background);
-const cx=P.x+Math.sin(camYaw)*Math.cos(camPitch)*camDist,cy=P.y+Math.sin(camPitch)*camDist+24,cz=P.z+Math.cos(camYaw)*Math.cos(camPitch)*camDist;
-cam.position.lerp(tv.set(cx,cy,cz),0.2);cam.lookAt(P.x,P.y+22,P.z);
+const closeT=clamp((90-camDist)/64,0,1),lookY=P.y+22+closeT*12;
+const cx=P.x+Math.sin(camYaw)*Math.cos(camPitch)*camDist,cy=lookY+2+Math.sin(camPitch)*camDist,cz=P.z+Math.cos(camYaw)*Math.cos(camPitch)*camDist;
+cam.position.lerp(tv.set(cx,cy,cz),0.2);cam.lookAt(P.x,lookY,P.z);
 dirLight.position.set(P.x+200,450,P.z+250);dirLight.target.position.set(P.x,0,P.z);dirLight.target.updateMatrixWorld();
 PORTAL_M.forEach((t,i)=>t.rotation.y=T*2+i);
 renderer.render(scene,cam);
@@ -5193,8 +5223,8 @@ const endDrag=e=>{drag=false;if(e&&e.pointerId!==undefined){try{$('gl').releaseP
 addEventListener('pointerup',endDrag);
 addEventListener('pointercancel',endDrag);
 $('gl').addEventListener('lostpointercapture',()=>drag=false);
-addEventListener('pointermove',e=>{if(!drag)return;camYaw-=(e.clientX-lx)*.007;camPitch=clamp(camPitch+(e.clientY-ly)*.005,.18,1.25);lx=e.clientX;ly=e.clientY});
-$('gl').addEventListener('wheel',e=>{e.preventDefault();camDist=clamp(camDist+e.deltaY*.15,90,340)},{passive:false});
+addEventListener('pointermove',e=>{if(!drag)return;camYaw-=(e.clientX-lx)*.007;camPitch=clamp(camPitch+(e.clientY-ly)*.005,0,Math.PI/2-0.002);lx=e.clientX;ly=e.clientY});
+$('gl').addEventListener('wheel',e=>{e.preventDefault();camDist=clamp(camDist+e.deltaY*.12,26,340)},{passive:false});
 document.querySelectorAll('.pb').forEach(b=>{
     const k=b.dataset.k;
     const on=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(_){}heldPointers.set(e.pointerId,k);syncMoveKeys();};
