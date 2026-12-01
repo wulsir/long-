@@ -41,7 +41,9 @@ function gust(){for(let i=0;i<26;i++)layer.append(leaf({once:true,dur:rnd(4.2,8)
 
 /* ---------- 3D 女主角（取代小貓；模型與引擎在 /heroine/，需要時才載入） ---------- */
 const HERO_BASE='/heroine/';
-const HERO_VER='?v=20261119c';
+const HERO_VER='?v=20261201a';
+/* 第一次遇見的招呼：她習慣拉著訪客一起去看實驗 */
+const MEET_LINE='你來得正好！我要去看一滴不肯落地的油。陪我去嗎？';
 let heroP=null;
 const loadScript=src=>new Promise((ok,ng)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ng(new Error('load '+src));document.head.append(s)});
 function loadHero(){
@@ -149,7 +151,7 @@ async function loadFile(){
   const src=await findChopin();
   if(!src){toast('找不到蕭邦音檔');return false}
   fa=new Audio(src);fa.preload='metadata';fa.volume=S.vol;
-  fa.addEventListener('ended',()=>{if(S.mode==='one'){fa.currentTime=0;fa.play()}else{startTrack(nextIndex());play()}});
+  fa.addEventListener('ended',()=>{if(S.mode==='one'){fa.currentTime=0;fa.play().then(musicStarted).catch(()=>{})}else{startTrack(nextIndex());play()}});
   fa.addEventListener('timeupdate',()=>{if(fa.duration)$('#fxBar').style.width=clamp(fa.currentTime/fa.duration*100,0,100)+'%'});
   fa.addEventListener('error',()=>{fa=null;playing=false;uiPlay();toast('蕭邦音檔載入失敗')});
   return true;
@@ -172,16 +174,18 @@ function pump(){
   if(!AC||!tk||!bus)return;const now=AC.currentTime;
   while(evIdx<tk.ev.length&&startAt+tk.ev[evIdx][0]<now+.7){const e=tk.ev[evIdx++];voice(bus,mtof(e[2]),startAt+e[0],e[1],e[3])}
   $('#fxBar').style.width=clamp((now-startAt)/tk.total*100,0,100)+'%';
-  if(now>startAt+tk.total){startTrack(nextIndex());if(playing)tick=setInterval(pump,120)}
+  if(now>startAt+tk.total){startTrack(nextIndex());if(playing){tick=setInterval(pump,120);musicStarted()}}
 }
 function pauseOthers(){$$('audio,video').forEach(m=>{if(!m.paused)try{m.pause()}catch(e){}})}
+/* 音樂真正開始播時通知女主角：她偶爾會停下來聽鋼琴 */
+const musicStarted=()=>{try{if(window.__heroine&&typeof window.__heroine.onMusic==='function')window.__heroine.onMusic()}catch{/* 她還沒載入就下次再說 */}};
 async function play(){
   pauseOthers();
   if(isFile()){
     if(!await loadFile())return;
     fa.volume=S.vol;
     try{await fa.play()}catch(e){toast('無法播放，請再點一次');return}
-    playing=true;uiPlay();return;
+    playing=true;uiPlay();musicStarted();return;
   }
   const c=ctx();if(!c)return toast('這個瀏覽器不支援音樂播放');
   c.resume();
@@ -190,7 +194,7 @@ async function play(){
     bus=c.createGain();bus.connect(master);bus.connect(reverb);startAt=c.currentTime+.12-pos;
     evIdx=tk.ev.findIndex(e=>e[0]>=pos-.01);if(evIdx<0)evIdx=tk.ev.length;
   }
-  playing=true;clearInterval(tick);tick=setInterval(pump,120);pump();uiPlay();
+  playing=true;clearInterval(tick);tick=setInterval(pump,120);pump();uiPlay();musicStarted();
 }
 function pause(){
   if(!playing)return;playing=false;
@@ -253,6 +257,6 @@ if(lg('physics-music')!=='off'){
   addEventListener('pointerdown',first);addEventListener('keydown',first);
 }
 lvUi();uiMode();uiTrack();uiPlay();buildLeaves();
-if(S.hero)idle(()=>runHero('歡迎來到 physics long～',600));
+if(S.hero)idle(()=>runHero(MEET_LINE,600));   // 第一次遇見：先邀訪客一起去看油滴
 })();
 })();

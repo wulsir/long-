@@ -45,6 +45,10 @@ const linkCard =
 
 type CategoryId = "all" | "teaching" | "notes" | "activity";
 
+/* 女主角巡場經過時會停下來聊兩句的「景點」；id 對應 public/heroine/heroine.js 的 SPOTS。
+   標了 data-fx-spot 的元素進入視野後，她下一次開口就會是該段落的台詞。 */
+const FX_SPOTS: Record<string, string> = { 拉塞福散射: "rutherford" };
+
 const categories: {
   id: CategoryId;
   label: string;
@@ -339,7 +343,11 @@ function SlipCard() {
   }
 
   return (
-    <section className="rise-in rounded-3xl bg-card p-5 shadow-card" aria-label="今日物理箋">
+    <section
+      className="rise-in rounded-3xl bg-card p-5 shadow-card"
+      aria-label="今日物理箋"
+      data-fx-spot="slip"
+    >
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium tracking-wide text-subtle">今日物理箋</p>
         <p className="text-xs text-sage">{slip.field}</p>
@@ -384,6 +392,7 @@ function Featured() {
             href={piece.href}
             target={piece.href.startsWith("http") ? "_blank" : undefined}
             rel="noreferrer noopener"
+            data-fx-spot={FX_SPOTS[piece.label]}
             className={cn(
               "flex min-h-12 items-center justify-between gap-3 rounded-2xl px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
               index === 0 ? "bg-ink text-paper" : "bg-wash text-ink",
@@ -449,7 +458,13 @@ function LinkRow({ link, onQuiz, onPhysicsQuiz }: { link: LinkItem; onQuiz: () =
 
   if (link.action === "quiz") {
     return (
-      <button type="button" onClick={onQuiz} className={linkCard} aria-haspopup="dialog">
+      <button
+        type="button"
+        onClick={onQuiz}
+        className={linkCard}
+        aria-haspopup="dialog"
+        data-fx-spot="logic"
+      >
         {body}
       </button>
     );

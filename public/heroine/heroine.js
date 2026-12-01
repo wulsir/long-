@@ -1,6 +1,14 @@
 /* physics long｜3D 女主角巡場。取代原本的小貓，由 fx-addon.js 在需要時才載入。
  * 依賴：同資料夾的 engine.js（three.js + GLTFLoader + meshopt，提供 window.PetEngine）。
- * 對外介面：window.__heroine = { ready, enable(), disable(), say(text, ms), react(text) }
+ * 對外介面：window.__heroine = { ready, enable(), disable(), say(text, ms), react(text), onMusic() }
+ *
+ * 她的個性：喜歡拉著訪客一起做實驗，偶爾停下來偷聽鋼琴。台詞分成幾層——
+ *   ・第一次遇見的招呼（由 fx-addon.js 傳入）
+ *   ・巡場時自己找話說（PATROL，抽籤袋：同一輪不重複）
+ *   ・「景點」：頁面段落進入視野時聊一句（data-fx-spot，見 SPOTS）
+ *   ・音樂播放時停下來聽（api.onMusic，由 fx-addon.js 在播放時呼叫）
+ *   ・走回訪客面前（遊標所在處）時認出對方
+ *   ・點她一下：先問一題單擺，訪客選了再回應（TOPIC）
  */
 (() => {
   if (window.__heroine) return;
@@ -35,6 +43,18 @@
 #fxHero .bub.on{opacity:1;transform:none}
 #fxHero .bub:after{content:"";position:absolute;top:100%;left:var(--tail,24px);margin-left:-6px;
   border:6px solid transparent;border-top-color:var(--fx-card,var(--card,#fffcf7))}
+/* 有選項或連結的泡泡可以點；泡泡在 #fxHero 裡，點擊不會被當成「點她」或「拎她」 */
+#fxHero .bub.ask{max-width:min(270px,calc(100vw - 24px));pointer-events:auto;cursor:default}
+#fxHero .bub.link{pointer-events:auto}
+#fxHero .bub .fxq{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#fxHero .bub .fxq button{font:inherit;font-size:.82rem;font-weight:600;line-height:1.3;padding:6px 12px;min-height:32px;
+  border-radius:999px;border:1px solid var(--fx-line,var(--line,#e4ddd3));background:var(--fx-bg,var(--wash,#ebe6dc));
+  color:var(--fx-ink,var(--ink,#1a1916));cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+#fxHero .bub .fxq button:hover{border-color:var(--fx-olive,var(--sage,#4f5f53));background:var(--fx-olive,var(--sage,#4f5f53));color:var(--fx-on,var(--card,#fffcf7))}
+#fxHero .bub .fxq button:focus-visible,#fxHero .bub .fxgo:focus-visible{outline:2px solid var(--fx-olive,var(--sage,#4f5f53));outline-offset:2px}
+#fxHero .bub .fxgo{display:inline-flex;align-items:center;gap:4px;margin-top:8px;font-size:.8rem;font-weight:600;
+  color:var(--fx-olive,var(--sage,#4f5f53));text-decoration:none;border-bottom:1px solid currentColor;cursor:pointer}
+#fxHero .bub .fxgo:hover{color:var(--fx-maple,var(--maple-rust,#b35a32))}
 @media (prefers-reduced-motion:reduce){#fxHero .bub{transition:none}}
 @media print{#fxHero{display:none!important}}
 `;
@@ -72,15 +92,74 @@
   ];
   /* 滑鼠碰觸她時的短句 */
   const HOVER = ['咦？你叫我嗎？', '嗨～我在這裡喔', '怎麼啦？', '嚇我一跳！'];
-  const PHRASES = ['歡迎來到 physics long', '我回來囉～', ...PATROL, ...HOVER];
+  /* 點她一下、又還沒輪到「多聊一輪」時的短句 */
+  const PHRASES = ['歡迎來到 physics long', '我回來囉～', ...PATROL];
+
+  /* ---------- 個性台詞：依情境觸發（這幾句還沒有錄音，先用合成語音備援） ---------- */
+  const LINE = {
+    /* 頁面段落（data-fx-spot）進入視野、她經過時 */
+    slip: '先遮住標題！光看這行公式，你猜得到今天的主角是誰嗎？',
+    rutherford: '幫我盯一下金箔。我剛才一眨眼，就錯過那顆往回飛的粒子了！',
+    logic: '陪我做一題？我負責找反例，你負責提醒我別看漏那個「不」字。',
+    /* 音樂開始播放時，她會停下來聽 */
+    piano: '噓，這段鋼琴我很喜歡。等兩個小節再巡，好不好？',
+    /* 走到畫面邊邊再折返回訪客（遊標）面前 */
+    loop: '咦，又是你！我走了一整圈，位移是零，腳痠倒是真的。'
+  };
+  /* 頁面上會讓她停下來聊兩句的「景點」。React 頁面用 data-fx-spot="…" 標記元素，
+     這裡只認 id → 台詞；段落被分類篩掉、重新掛載都會自動重新觀察。 */
+  const SPOTS = {
+    slip: { line: LINE.slip },
+    rutherford: { line: LINE.rutherford },
+    logic: { line: LINE.logic }
+  };
+  const SPOT_COOLDOWN = 75000;   // 同一個景點多久內不再聊
+  const SPOT_GAP = 12000;        // 兩個景點的台詞之間至少隔多久（一次聊一句就好）
+  /* 點她一下＝多聊一輪：先請訪客猜，再請對方去實驗裡試 */
+  const TOPIC = {
+    ask: '兩條擺一樣長，從同樣的角度放手。你猜，重的那顆會先回來嗎？',
+    choices: [
+      { label: '重的先！', say: '我第一次也押它。來，把一顆調重一點，盯著它們經過最低點的那一刻！' },
+      { label: '一起回來！', say: '答對了！換你挑兩個差最多的質量，我們看它們還合不合拍。' }
+    ],
+    go: { href: '/物理實驗動畫/pendulum_energy.html', label: '去看單擺實驗 →' },
+    cooldown: 120000,            // 聊過一輪後，隔多久才會再問
+    timeout: 16000               // 訪客沒選的話，泡泡自己收起來
+  };
+
+  /* ---------- 抽籤袋：同一輪內不重複，抽完才重新洗牌；
+     新一輪的第一句也不會剛好接著上一輪的最後一句 ---------- */
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function bag(list) {
+    let pool = [], last = -1;
+    return () => {
+      if (!pool.length) {
+        pool = shuffle(list.map((_, i) => i));
+        if (list.length > 1 && pool[pool.length - 1] === last) {
+          const k = Math.random() * (pool.length - 1) | 0;
+          [pool[pool.length - 1], pool[k]] = [pool[k], pool[pool.length - 1]];
+        }
+      }
+      last = pool.pop();
+      return list[last];
+    };
+  }
+  const drawPatrol = bag(PATROL), drawHover = bag(HOVER), drawReact = bag(PHRASES);
 
   /* ---------- DOM ---------- */
   const pet = document.createElement('div');
   pet.id = 'fxHero';
-  pet.setAttribute('aria-hidden', 'true');
-  pet.innerHTML = '<div class="bub" id="fxHeroBub" role="status"></div><div class="stage"></div><div class="sh"></div>';
+  /* 角色本體（3D 畫布、影子）純裝飾；對話泡泡保留給螢幕閱讀器，選項也能用鍵盤操作 */
+  pet.innerHTML = '<div class="bub" id="fxHeroBub" role="status"><span class="txt"></span></div><div class="stage" aria-hidden="true"></div><div class="sh" aria-hidden="true"></div>';
   document.body.appendChild(pet);
-  const stage = pet.querySelector('.stage'), bub = pet.querySelector('.bub'), shadow = pet.querySelector('.sh');
+  const stage = pet.querySelector('.stage'), bub = pet.querySelector('.bub'), txt = bub.querySelector('.txt'), shadow = pet.querySelector('.sh');
+  /* 泡泡有選項或連結時才收得到點擊（平時 pointer-events:none）；擋掉冒泡，
+     免得點選項被當成「點她一下」或「拎她」 */
+  ['pointerdown', 'pointerup', 'pointercancel', 'click'].forEach(ev =>
+    bub.addEventListener(ev, e => e.stopPropagation()));
   function layoutBox() {
     pet.style.width = W + 'px';
     pet.style.height = H + 'px';
@@ -97,8 +176,16 @@
   let dir = 1, state = 'idle', timer = 0, faceBack = false;
   let yaw = 0, blend = 1, swing = 0, grabDX = 0, grabDY = 0, lastPX = 0, lastPY = 0;
   let bubUntil = 0, last = 0, saidPickup = false, fallFrom = 0;
-  let nextTalk = 0, lastPhrase = '', lastHoverAt = 0, lastSayAt = -1e9;
+  let nextTalk = 0, lastHoverAt = 0, lastSayAt = -1e9;
   let mouseX = -1e9, mouseY = -1e9, mouseSeen = false, hoverInside = false;
+  /* 「多聊一輪」：問題是否正等著訪客選；下一次可以再問的時間 */
+  let askPending = false, topicReadyAt = 0;
+  /* 「走回訪客面前」：這趟走了多少路、折返後要以哪個位置當訪客 */
+  let walked = 0, loopPending = false, loopAnchor = 0, loopReadyAt = 0;
+  let loopOwed = 0;       // 已經走回訪客面前、但手上那句還沒說完：稍後補一句
+  let lastSpotAt = -1e9;
+  /* 「停下來聽鋼琴」：上次是什麼時候、這次工作階段聽過幾次 */
+  let pianoLast = -1e9, pianoCount = 0;
   addEventListener('pointermove', e => {
     if (e.pointerType && e.pointerType !== 'mouse') return;
     mouseX = e.clientX; mouseY = e.clientY; mouseSeen = true;
@@ -107,13 +194,13 @@
     if (!e.relatedTarget) { mouseSeen = false; hoverInside = false; }   // 游標離開視窗
   }, { passive: true });
   function hoverSay() {
-    if (!loaded || !enabled) return;
+    if (!loaded || !enabled || askPending) return;
     if (state === 'drag' || state === 'fall') return;
     const now = performance.now();
     if (now - lastHoverAt < 4500) return;      // 別讓經過時一直連珠炮
-    if (now < lastSayAt + 1200) return;
+    if (now < lastSayAt + 4500) return;        // 手上這句（或剛回完話）還沒說完，先不打斷
     lastHoverAt = now;
-    say(HOVER[Math.random() * HOVER.length | 0]);
+    say(drawHover());
   }
   const floor = () => innerHeight - H;
   x = Math.max(0, innerWidth / 2 - W / 2); y = floor();
@@ -171,6 +258,8 @@
      這樣才會用同一個女聲音檔，而不是臨時換成另一個合成聲音。 */
   let audioUnlocked = false;
   let pendingSpeak = null;
+  let holdTalkUntil = 0;   // 補播招呼的那一下，先讓巡場台詞和景點台詞等等
+  let quietUntil = 0;      // 停下來聽鋼琴的那幾秒，什麼都不說
 
   function stopVoice() {
     if (currentAudio) {
@@ -188,6 +277,7 @@
     const p = pendingSpeak;
     pendingSpeak = null;
     const fresh = p && performance.now() - p.at < 12000;
+    if (fresh) holdTalkUntil = performance.now() + 1500;
     // 先讓「點她回話」之類的互動優先，沒有的話再補上剛剛被擋掉的那句
     setTimeout(() => {
       if (!enabled || !fresh) return;
@@ -225,9 +315,10 @@
     window.speechSynthesis.onvoiceschanged = () => { _voices = window.speechSynthesis.getVoices(); };
   }
 
-  function speakSynthesisFallback(text, ms) {
-    try {
-      if ('speechSynthesis' in window && window.speechSynthesis) {
+  /* 只負責朗讀；回傳估計的說話長度（毫秒），泡泡要顯示多久由呼叫端決定 */
+  function speakText(text) {
+    if ('speechSynthesis' in window && window.speechSynthesis) {
+      try {
         const u = new window.SpeechSynthesisUtterance(text);
         const v = pickVoice();
         if (v) { u.voice = v; u.lang = v.lang || 'zh-TW'; } else { u.lang = 'zh-TW'; }
@@ -235,78 +326,239 @@
         u.rate = 1.02;   // 輕快、自然的少女語速
         u.pitch = 1.08;  // 微高但自然的清脆音調，消除 1.6 的變形機械感
         window.speechSynthesis.speak(u);
-        const dur = Math.max(1200, Math.min(12000, (text.length || 1) * 200));
-        bubUntil = performance.now() + dur;
-        clearTimeout(say.t);
-        say.t = setTimeout(() => bub.classList.remove('on'), dur);
-      } else {
-        bubUntil = performance.now() + ms;
-        clearTimeout(say.t);
-        say.t = setTimeout(() => bub.classList.remove('on'), ms);
-      }
-    } catch (e) {
-      bubUntil = performance.now() + ms;
-      clearTimeout(say.t);
-      say.t = setTimeout(() => bub.classList.remove('on'), ms);
+      } catch { /* 沒得朗讀就用文字泡泡 */ }
     }
+    return Math.max(1200, Math.min(12000, (text.length || 1) * 200));
+  }
+  /* 沒有音檔的句子：合成語音 + 依字數估泡泡停留時間 */
+  function speakSynthesisFallback(text) {
+    const dur = speakText(text);
+    bubUntil = performance.now() + dur;
+    clearTimeout(say.t);
+    say.t = setTimeout(() => hideBubble(), dur);
   }
 
+  function hideBubble() { bub.classList.remove('on'); }
+  function clearExtras() {
+    bub.classList.remove('ask', 'link');
+    bub.querySelectorAll('.fxq,.fxgo').forEach(n => n.remove());
+  }
   function showBubbleText(text) {
-    bub.textContent = text;
+    txt.textContent = text;
+    clearExtras();
     bub.classList.add('on');
+    placeBubble();
+  }
+  /* 回應底下附一個「去看實驗」的小連結 */
+  function appendLink(go) {
+    const a = document.createElement('a');
+    a.className = 'fxgo'; a.href = go.href; a.textContent = go.label;
+    bub.append(a);
+    bub.classList.add('link');
     placeBubble();
   }
   function trackBubble(audio) {
     const dur = Math.max(1600, ((audio.duration && !isNaN(audio.duration)) ? audio.duration : 2.4) * 1000 + 400);
     bubUntil = performance.now() + dur;
     clearTimeout(say.t);
-    say.t = setTimeout(() => bub.classList.remove('on'), dur);
+    say.t = setTimeout(() => hideBubble(), dur);
   }
 
-  function say(text, ms = 2800) {
+  function say(text, ms = 2800, opts = {}) {
     if (!enabled || !loaded || !text) return;
+    if (askPending && !opts.fromAnswer) return;   // 等訪客回答時，其他台詞先排開
+    /* 每一句都有自己的序號：上一句的音檔如果慢一步才播成功／失敗，不准回頭改泡泡 */
+    const seq = ++say.seq;
     const cleanKey = String(text).trim();
     const audioUrl = VOICE_MAP[cleanKey] || VOICE_MAP[cleanKey.replace(/[～~！!？?]$/, '')];
+    const show = () => { showBubbleText(text); if (opts.go) appendLink(opts.go); };
 
     if (!audioUrl) {                      // 沒有對應音檔的句子才退回合成語音
       if (!audioUnlocked) { pendingSpeak = { text, ms, at: performance.now() }; return; }
       lastSayAt = performance.now();
       stopVoice(); clearTimeout(say.t);
-      showBubbleText(text);
-      speakSynthesisFallback(text, ms);
+      show();
+      speakSynthesisFallback(text);
       return;
     }
 
     const unlockedAlready = audioUnlocked;
     lastSayAt = performance.now();
     stopVoice(); clearTimeout(say.t);
-    if (unlockedAlready) showBubbleText(text);
+    if (unlockedAlready) show();
 
     const audio = new Audio(audioUrl + AUDIO_VER);
     currentAudio = audio;
     audio.play().then(() => {
+      if (seq !== say.seq) return;
       audioUnlocked = true;
-      if (!unlockedAlready) showBubbleText(text);
+      if (!unlockedAlready) show();
       trackBubble(audio);
     }).catch(() => {
+      if (seq !== say.seq) return;
       if (!audioUnlocked) {
         // 瀏覽器還不允許自動播音：先排隊，等第一次互動再用同一個女聲音檔補播
-        bub.classList.remove('on');
+        hideBubble();
         pendingSpeak = { text, ms, at: performance.now() };
         return;
       }
       // 已互動過仍失敗（音檔異常）才無縫回退到調校後的自然 Web Speech
-      speakSynthesisFallback(text, ms);
+      show();
+      speakSynthesisFallback(text);
     });
   }
+  say.seq = 0;
   function patrolSay() {
     if (!PATROL.length) return;
-    let p = PATROL[Math.random() * PATROL.length | 0];
-    if (PATROL.length > 1 && p === lastPhrase) p = PATROL[(PATROL.indexOf(p) + 1) % PATROL.length];
-    lastPhrase = p;
-    say(p);
+    say(drawPatrol());
   }
-  const react = text => say(text || PHRASES[Math.random() * PHRASES.length | 0]);
+
+  /* ---------- 點她一下＝多聊一輪：先問、等訪客選、再回應 ---------- */
+  function cancelAsk() {
+    if (!askPending) return;
+    askPending = false;
+    clearTimeout(askTopic.t);
+    hideBubble();
+    clearExtras();
+    nextTalk = Math.max(nextTalk, performance.now() + 3500);   // 沒人理她：收起泡泡，隔一下再自己找話說
+  }
+  /* 回傳 true＝已經開口問了；false＝這次先不問（剛聊過或還沒載入） */
+  function askTopic() {
+    if (!enabled || !loaded || askPending) return false;
+    if (performance.now() < topicReadyAt) return false;
+    askPending = true;
+    lastSayAt = performance.now();
+    ++say.seq;                           // 上一句音檔的結果一律作廢
+    stopVoice(); clearTimeout(say.t);
+    txt.textContent = TOPIC.ask;
+    clearExtras();
+    bub.classList.add('on', 'ask');
+    const q = document.createElement('div');
+    q.className = 'fxq';
+    TOPIC.choices.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = c.label;
+      b.addEventListener('click', () => answer(i));
+      q.append(b);
+    });
+    bub.append(q);
+    placeBubble();
+    bubUntil = performance.now() + speakText(TOPIC.ask);
+    askTopic.t = setTimeout(cancelAsk, TOPIC.timeout);   // 訪客沒選：泡泡自己收起來，她繼續巡
+    return true;
+  }
+  function answer(i) {
+    const c = TOPIC.choices[i];
+    if (!c || !askPending) return;
+    askPending = false;
+    clearTimeout(askTopic.t);
+    const now = performance.now();
+    topicReadyAt = now + TOPIC.cooldown;
+    nextTalk = now + 9000 + Math.random() * 5000;
+    say(c.say, 4200, { fromAnswer: true, go: TOPIC.go });
+  }
+  function react(text) {
+    if (!enabled || !loaded || askPending) return;
+    if (!text && askTopic()) return;
+    say(text || drawReact());
+  }
+
+  /* ---------- 景點：頁面段落進入視野，她經過時聊一句 ---------- */
+  const spotEls = new Set(), spotVisible = new Set(), spotLast = {};
+  const spotQueue = [];
+  let spotIO = null, spotScanT = 0;
+  function onSpot(entries) {
+    const now = performance.now();
+    for (const en of entries) {
+      const id = en.target.dataset && en.target.dataset.fxSpot;
+      if (!id || !SPOTS[id]) continue;
+      if (en.isIntersecting) {
+        spotVisible.add(id);
+        if (now - (spotLast[id] ?? -1e9) > SPOT_COOLDOWN && !spotQueue.includes(id)) spotQueue.push(id);
+      } else {
+        spotVisible.delete(id);
+      }
+    }
+  }
+  function scanSpots() {
+    if (!('IntersectionObserver' in window)) return;
+    if (!spotIO) spotIO = new IntersectionObserver(onSpot, { threshold: 0.4 });
+    /* 分類篩選會把段落卸載：已經離開文件的元素不用再觀察 */
+    for (const el of spotEls) {
+      if (!el.isConnected) { spotIO.unobserve(el); spotEls.delete(el); }
+    }
+    document.querySelectorAll('[data-fx-spot]').forEach(el => {
+      if (spotEls.has(el)) return;
+      spotEls.add(el);
+      spotIO.observe(el);
+    });
+  }
+  /* 內容換掉（分類切換、卡片重新掛載）時重新掃一次；捲動時也補掃，保險 */
+  function scheduleScan() {
+    if (spotScanT) return;
+    spotScanT = setTimeout(() => { spotScanT = 0; scanSpots(); }, 250);
+  }
+  if ('MutationObserver' in window) {
+    new MutationObserver(muts => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n.nodeType === 1 && (n.matches('[data-fx-spot]') || n.querySelector('[data-fx-spot]'))) { scheduleScan(); return; }
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  addEventListener('scroll', scheduleScan, { passive: true });
+
+  /* ---------- 停下來聽鋼琴：fx-addon.js 開始播放時呼叫 ---------- */
+  function listenPiano() {
+    if (!enabled || !loaded || askPending || document.hidden) return;
+    if (state === 'drag' || state === 'fall') return;
+    const now = performance.now();
+    if (now < bubUntil + 600 || now < lastSayAt + 3500) {   // 手上這句還沒說完：稍後再聽
+      if ((listenPiano.tries = (listenPiano.tries || 0) + 1) < 8) setTimeout(listenPiano, 1800);
+      return;
+    }
+    listenPiano.tries = 0;
+    say(LINE.piano, 3800);
+    /* 「等兩個小節再巡」：站著不動幾秒，面向訪客，這段時間也不再嘀嘀咕咕 */
+    if (state !== 'idle') setState('idle');
+    faceBack = false;
+    timer = 8.5 + Math.random() * 2;
+    quietUntil = now + 8000;
+    nextTalk = now + 12000;
+  }
+  api.onMusic = () => {
+    if (!enabled || !loaded) return;
+    const now = performance.now();
+    if (now - pianoLast < 150000) return;               // 別每首都停下來
+    if (pianoCount > 0 && Math.random() < 0.5) return;  // 之後「偶爾」才會
+    pianoLast = now; pianoCount++;
+    /* 先讓音樂播幾秒、她聽一會兒才開口 */
+    clearTimeout(api.onMusic.t);
+    api.onMusic.t = setTimeout(listenPiano, 6000 + Math.random() * 2500);
+  };
+
+  /* ---------- 走回訪客面前：折返後經過遊標（沒有遊標就畫面中央）時認出對方 ---------- */
+  const loopAnchorX = () => (mouseSeen && mouseX >= 0 && mouseX <= innerWidth) ? mouseX : innerWidth / 2;
+  function onEdge() {
+    loopPending = true;
+    loopAnchor = loopAnchorX();
+  }
+  /* 走回訪客面前那一刻：真的走了一整圈、也隔夠久了，就記下來；她一有空（手上那句說完）就認人 */
+  function onLoopArrive(now) {
+    if (walked < innerWidth * 0.9 || now < loopReadyAt) return;   // 要真的走了一整圈
+    loopOwed = now;
+  }
+  function sayLoopIfFree(now) {
+    if (!loopOwed) return;
+    if (now - loopOwed > 8000 || !audioUnlocked || askPending || document.hidden) { loopOwed = 0; return; }   // 太久了就算了
+    if (now < bubUntil + 700 || now < lastSayAt + 3500) return;
+    loopOwed = 0;
+    walked = 0;
+    loopReadyAt = now + 60000;
+    say(LINE.loop, 3600);
+    nextTalk = now + 9000 + Math.random() * 7000;
+  }
 
   /* ---------- 載入模型（載入後才建立場景） ---------- */
   async function init() {
@@ -380,9 +632,15 @@
 
       if (state === 'walk') {
         x += dir * WALK_PX_PER_S * dt;
+        walked += WALK_PX_PER_S * dt;
         const maxX = innerWidth - W;
-        if (x <= 0) { x = 0; dir = 1; }
-        if (x >= maxX) { x = maxX; dir = -1; }
+        if (x <= 0) { x = 0; dir = 1; onEdge(); }
+        if (x >= maxX) { x = maxX; dir = -1; onEdge(); }
+        /* 折返後走回訪客（遊標）面前：認出對方，偶爾吐槽一句 */
+        if (loopPending && (dir > 0 ? x + W / 2 >= loopAnchor : x + W / 2 <= loopAnchor)) {
+          loopPending = false;
+          onLoopArrive(now);
+        }
         if ((timer -= dt) <= 0) pickAction();
       } else if (state === 'idle') {
         if ((timer -= dt) <= 0) pickAction();
@@ -406,9 +664,23 @@
       if (overHero && !hoverInside) hoverSay();
       hoverInside = overHero;
 
+      /* 她自己會開口的時機：走動或站著、沒在等訪客回答、第一次互動之後（瀏覽器才准她出聲） */
+      const canTalk = enabled && !document.hidden && audioUnlocked && !askPending &&
+        now > holdTalkUntil && now > quietUntil && (state === 'walk' || state === 'idle');
+      /* 經過某個段落：手上這句說完、隔一下就聊，不用等到下一次巡場；一次只聊一個景點 */
+      if (canTalk && spotQueue.length && now > bubUntil + 700 && now > lastSayAt + 3500 && now > lastSpotAt + SPOT_GAP) {
+        const id = spotQueue.shift();
+        if (spotVisible.has(id) && SPOTS[id]) {
+          spotLast[id] = now;
+          lastSpotAt = now;
+          say(SPOTS[id].line, 3600);
+          nextTalk = now + 9000 + Math.random() * 7000;
+        }
+      }
+      /* 剛走回訪客面前：比一般巡場台詞優先 */
+      if (canTalk) sayLoopIfFree(now);
       /* 巡場時自己找話說：走動或站著時，每隔 9～16 秒開口一次 */
-      if (enabled && !document.hidden && (state === 'walk' || state === 'idle') &&
-          now > nextTalk && now > bubUntil + 900 && now > lastSayAt + 1500) {
+      if (canTalk && now > nextTalk && now > bubUntil + 900 && now > lastSayAt + 1500) {
         patrolSay();
         nextTalk = now + 9000 + Math.random() * 7000;
       }
@@ -469,6 +741,7 @@
     clearTimeout(holdTimer);
     holdTimer = setTimeout(() => {
       if (!enabled || state === 'drag') return;
+      cancelAsk();                               // 被拎起來就不問了
       grabDX = lastPX - x; grabDY = lastPY - y;   // 以長按當下的指標位置為抓點
       setState('drag');
     }, HOLD_MS);
@@ -512,6 +785,7 @@
     fallFrom = y;
     nextTalk = performance.now() + 5000;   // 開場招呼之後，隔幾秒再自己開口
     clearTimeout(holdTimer);
+    scanSpots();                           // 開始注意頁面上的「景點」
     pet.classList.add('on');
     void pet.offsetWidth;                 // 讓 opacity 轉場生效
     pet.classList.add('ready');
@@ -520,8 +794,11 @@
   api.disable = () => {
     enabled = false;
     clearTimeout(holdTimer);
+    clearTimeout(api.onMusic.t);
+    listenPiano.tries = 0;
     pendingSpeak = null;
-    bub.classList.remove('on');
+    cancelAsk();
+    hideBubble();
     if (api.stop) api.stop();
     stopVoice();
     pet.classList.remove('ready', 'on');
@@ -529,6 +806,8 @@
   };
   api.say = say;
   api.react = react;
+  /* 只讀的狀態一覽，方便驗收時看看她注意到哪些景點 */
+  api.spots = () => ({ visible: [...spotVisible], queued: [...spotQueue], last: { ...spotLast } });
   api.ready = init();
   api.ready.catch(err => console.error('女主角載入失敗', err));
 })();
