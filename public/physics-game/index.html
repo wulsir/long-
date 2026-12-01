@@ -4086,7 +4086,7 @@ function fitModel(src,h,opt){
 const o=opt||{};
 let hasSkinned=false;src.traverse(n=>{if(n.isSkinnedMesh)hasSkinned=true;});
 const g=hasSkinned?cloneSkinnedScene(src):src.clone(true);
-if(o.dropCube){const rm=[];g.traverse(n=>{if(n.isMesh&&/^Cube(\.\d+)?$/.test(n.name))rm.push(n)});rm.forEach(n=>n.parent&&n.parent.remove(n))}
+if(o.dropCube){const rm=[];g.traverse(n=>{if(!n.isMesh)return;if(/^(Cube|House[._]?001)(\.\d+)?$/i.test(n.name)){rm.push(n);return}const p=n.geometry&&n.geometry.attributes&&n.geometry.attributes.position;if(p&&p.count===24){n.geometry.computeBoundingBox();const bb=n.geometry.boundingBox;if(bb&&bb.min.x<=-0.99&&bb.min.y<=-0.99&&bb.min.z<=-0.99&&bb.max.x>=0.99&&bb.max.y>=0.99&&bb.max.z>=0.99)rm.push(n)}});rm.forEach(n=>n.parent&&n.parent.remove(n))}
 g.updateMatrixWorld(true);
 const b=new THREE.Box3().setFromObject(g),sz=new THREE.Vector3(),ct=new THREE.Vector3();b.getSize(sz);b.getCenter(ct);
 let s=(o.byHeight||hasSkinned)?h/Math.max(sz.y,0.01):h/Math.max(sz.y,sz.x,sz.z,0.01);
