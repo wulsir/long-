@@ -14,7 +14,7 @@
   if (window.__heroine) return;
   const E = window.PetEngine;
   const BASE = '/heroine/';
-  const AUDIO_VER = '?v=20261119c';   // 換錄音時更新，避免瀏覽器用到舊音檔
+  const AUDIO_VER = '?v=20261201a';   // 換錄音時更新，避免瀏覽器用到舊音檔
 
   const api = { ready: null, enable() {}, disable() {}, say() {}, react() {} };
   window.__heroine = api;
@@ -95,7 +95,7 @@
   /* 點她一下、又還沒輪到「多聊一輪」時的短句 */
   const PHRASES = ['歡迎來到 physics long', '我回來囉～', ...PATROL];
 
-  /* ---------- 個性台詞：依情境觸發（這幾句還沒有錄音，先用合成語音備援） ---------- */
+  /* ---------- 個性台詞：依情境觸發（每句都有同一個女聲的錄音，見 VOICE_MAP） ---------- */
   const LINE = {
     /* 頁面段落（data-fx-spot）進入視野、她經過時 */
     slip: '先遮住標題！光看這行公式，你猜得到今天的主角是誰嗎？',
@@ -249,7 +249,17 @@
     '咦？你叫我嗎？': BASE + 'audio/hover_hi.mp3',
     '嗨～我在這裡喔': BASE + 'audio/hover_hey.mp3',
     '怎麼啦？': BASE + 'audio/hover_what.mp3',
-    '嚇我一跳！': BASE + 'audio/hover_jump.mp3'
+    '嚇我一跳！': BASE + 'audio/hover_jump.mp3',
+    /* 個性台詞（2026-12 錄）：字串直接引用上面的定義，改台詞時這裡會跟著變 */
+    '你來得正好！我要去看一滴不肯落地的油。陪我去嗎？': BASE + 'audio/meet.mp3',
+    [LINE.slip]: BASE + 'audio/slip.mp3',
+    [LINE.rutherford]: BASE + 'audio/rutherford.mp3',
+    [LINE.logic]: BASE + 'audio/logic.mp3',
+    [LINE.piano]: BASE + 'audio/piano.mp3',
+    [LINE.loop]: BASE + 'audio/loop.mp3',
+    [TOPIC.ask]: BASE + 'audio/pendulum_ask.mp3',
+    [TOPIC.choices[0].say]: BASE + 'audio/pendulum_heavy.mp3',
+    [TOPIC.choices[1].say]: BASE + 'audio/pendulum_together.mp3'
   };
 
   let currentAudio = null;
@@ -330,12 +340,13 @@
     }
     return Math.max(1200, Math.min(12000, (text.length || 1) * 200));
   }
-  /* 沒有音檔的句子：合成語音 + 依字數估泡泡停留時間 */
-  function speakSynthesisFallback(text) {
-    const dur = speakText(text);
+  /* 沒有音檔的句子：合成語音 + 依字數估泡泡停留時間
+     keep＝泡泡不自己收（由呼叫端決定）；linger＝說完後多留幾秒 */
+  function speakSynthesisFallback(text, keep, linger) {
+    const dur = speakText(text) + (linger || 0);
     bubUntil = performance.now() + dur;
     clearTimeout(say.t);
-    say.t = setTimeout(() => hideBubble(), dur);
+    if (!keep) say.t = setTimeout(() => hideBubble(), dur);
   }
 
   function hideBubble() { bub.classList.remove('on'); }
@@ -357,11 +368,44 @@
     bub.classList.add('link');
     placeBubble();
   }
-  function trackBubble(audio) {
-    const dur = Math.max(1600, ((audio.duration && !isNaN(audio.duration)) ? audio.duration : 2.4) * 1000 + 400);
+  function trackBubble(audio, keep, linger) {
+    const dur = Math.max(1600, ((audio.duration && !isNaN(audio.duration)) ? audio.duration : 2.4) * 1000 + 400) + (linger || 0);
     bubUntil = performance.now() + dur;
     clearTimeout(say.t);
-    say.t = setTimeout(() => hideBubble(), dur);
+    if (!keep) say.t = setTimeout(() => hideBubble(), dur);
+  }
+  /* 這句話對應的錄音（結尾的～！？有沒有都算）；沒錄過就回 undefined */
+  function voiceUrl(text) {
+    const k = String(text).trim();
+    return VOICE_MAP[k] || VOICE_MAP[k.replace(/[～~！!？?]$/, '')];
+  }
+
+  /* 只負責「出聲」：有錄音就播同一個女聲的音檔，沒有才用合成語音。
+     keep＝泡泡不自己收（例如等訪客回答）；linger＝說完後泡泡多留幾秒（給訪客點連結） */
+  function speakLine(text, seq, ms, keep, linger) {
+    const audioUrl = voiceUrl(text);
+    if (!audioUrl) {
+      if (!audioUnlocked) { pendingSpeak = { text, ms, at: performance.now() }; return; }
+      speakSynthesisFallback(text, keep, linger);
+      return;
+    }
+    const audio = new Audio(audioUrl + AUDIO_VER);
+    currentAudio = audio;
+    audio.play().then(() => {
+      if (seq !== say.seq) return;
+      audioUnlocked = true;
+      trackBubble(audio, keep, linger);
+    }).catch(() => {
+      if (seq !== say.seq) return;
+      if (!audioUnlocked) {
+        // 瀏覽器還不允許自動播音：先排隊，等第一次互動再用同一個女聲音檔補播
+        if (!keep) hideBubble();
+        pendingSpeak = { text, ms, at: performance.now() };
+        return;
+      }
+      // 已互動過仍失敗（音檔異常）才無縫回退到調校後的自然 Web Speech
+      speakSynthesisFallback(text, keep, linger);
+    });
   }
 
   function say(text, ms = 2800, opts = {}) {
@@ -369,43 +413,11 @@
     if (askPending && !opts.fromAnswer) return;   // 等訪客回答時，其他台詞先排開
     /* 每一句都有自己的序號：上一句的音檔如果慢一步才播成功／失敗，不准回頭改泡泡 */
     const seq = ++say.seq;
-    const cleanKey = String(text).trim();
-    const audioUrl = VOICE_MAP[cleanKey] || VOICE_MAP[cleanKey.replace(/[～~！!？?]$/, '')];
-    const show = () => { showBubbleText(text); if (opts.go) appendLink(opts.go); };
-
-    if (!audioUrl) {                      // 沒有對應音檔的句子才退回合成語音
-      if (!audioUnlocked) { pendingSpeak = { text, ms, at: performance.now() }; return; }
-      lastSayAt = performance.now();
-      stopVoice(); clearTimeout(say.t);
-      show();
-      speakSynthesisFallback(text);
-      return;
-    }
-
-    const unlockedAlready = audioUnlocked;
     lastSayAt = performance.now();
     stopVoice(); clearTimeout(say.t);
-    if (unlockedAlready) show();
-
-    const audio = new Audio(audioUrl + AUDIO_VER);
-    currentAudio = audio;
-    audio.play().then(() => {
-      if (seq !== say.seq) return;
-      audioUnlocked = true;
-      if (!unlockedAlready) show();
-      trackBubble(audio);
-    }).catch(() => {
-      if (seq !== say.seq) return;
-      if (!audioUnlocked) {
-        // 瀏覽器還不允許自動播音：先排隊，等第一次互動再用同一個女聲音檔補播
-        hideBubble();
-        pendingSpeak = { text, ms, at: performance.now() };
-        return;
-      }
-      // 已互動過仍失敗（音檔異常）才無縫回退到調校後的自然 Web Speech
-      show();
-      speakSynthesisFallback(text);
-    });
+    showBubbleText(text);
+    if (opts.go) appendLink(opts.go);
+    speakLine(text, seq, ms, false, opts.linger);
   }
   say.seq = 0;
   function patrolSay() {
@@ -427,8 +439,8 @@
     if (!enabled || !loaded || askPending) return false;
     if (performance.now() < topicReadyAt) return false;
     askPending = true;
+    const seq = ++say.seq;               // 上一句音檔的結果一律作廢
     lastSayAt = performance.now();
-    ++say.seq;                           // 上一句音檔的結果一律作廢
     stopVoice(); clearTimeout(say.t);
     txt.textContent = TOPIC.ask;
     clearExtras();
@@ -443,7 +455,8 @@
     });
     bub.append(q);
     placeBubble();
-    bubUntil = performance.now() + speakText(TOPIC.ask);
+    bubUntil = performance.now() + Math.max(1200, Math.min(12000, TOPIC.ask.length * 200));   // 音檔開播後會以實際長度覆蓋
+    speakLine(TOPIC.ask, seq, 0, true);        // keep：泡泡由下面的 timeout 負責收
     askTopic.t = setTimeout(cancelAsk, TOPIC.timeout);   // 訪客沒選：泡泡自己收起來，她繼續巡
     return true;
   }
@@ -455,7 +468,7 @@
     const now = performance.now();
     topicReadyAt = now + TOPIC.cooldown;
     nextTalk = now + 9000 + Math.random() * 5000;
-    say(c.say, 4200, { fromAnswer: true, go: TOPIC.go });
+    say(c.say, 4200, { fromAnswer: true, go: TOPIC.go, linger: 3000 });   // 說完多留三秒，讓訪客點得到連結
   }
   function react(text) {
     if (!enabled || !loaded || askPending) return;
