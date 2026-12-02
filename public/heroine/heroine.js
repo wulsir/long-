@@ -14,7 +14,7 @@
   if (window.__heroine) return;
   const E = window.PetEngine;
   const BASE = '/heroine/';
-  const AUDIO_VER = '?v=20261201a';   // 換錄音時更新，避免瀏覽器用到舊音檔
+  const AUDIO_VER = '?v=20261202a';   // 換錄音時更新，避免瀏覽器用到舊音檔
 
   const api = { ready: null, enable() {}, disable() {}, say() {}, react() {} };
   window.__heroine = api;
@@ -225,7 +225,7 @@
     bub.style.left = (left - x) + 'px';
     bub.style.setProperty('--tail', (x + W / 2 - left) + 'px');
   }
-  /* ---------- 語音：真實年輕女聲音檔（自然甜美少女音）與自然合成備援 ---------- */
+  /* ---------- 語音：只用同一女聲的錄音，不切換成各平台不同的合成聲 ---------- */
   const VOICE_MAP = {
     '歡迎來到 physics long': BASE + 'audio/welcome.mp3',
     '歡迎來到 physics long～': BASE + 'audio/welcome.mp3',
@@ -263,7 +263,6 @@
   };
 
   let currentAudio = null;
-  let _voices = null;
   /* 行動裝置／瀏覽器會擋「還沒互動就自動播音」，所以先等第一次互動再開口，
      這樣才會用同一個女聲音檔，而不是臨時換成另一個合成聲音。 */
   let audioUnlocked = false;
@@ -275,9 +274,6 @@
     if (currentAudio) {
       try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (_) {}
       currentAudio = null;
-    }
-    if ('speechSynthesis' in window && window.speechSynthesis) {
-      try { window.speechSynthesis.cancel(); } catch (_) {}
     }
   }
 
@@ -299,51 +295,11 @@
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev =>
     addEventListener(ev, unlockVoice, { capture: true, passive: true }));
 
-  function pickVoice() {
-    if (!('speechSynthesis' in window) || !window.speechSynthesis) return null;
-    if (!_voices || !_voices.length) {
-      try { _voices = window.speechSynthesis.getVoices(); } catch (e) { _voices = null; }
-    }
-    if (!_voices || !_voices.length) return null;
-    const zh = _voices.filter((v) => /^zh([-_]|$)/i.test(v.lang || '') || /chinese|中文|國語/i.test(v.name || ''));
-    // 優先挑選自然神經女聲（Natural / Neural / Online / Premium / Enhanced）
-    const naturalFemale = zh.find((v) =>
-      /(natural|neural|online|enhanced|premium)/i.test(v.name) &&
-      /(hsiaochen|hsiaoyu|yating|mei-jia|szu-ching|曉臻|雅婷|美佳|曉雨)/i.test(v.name)
-    );
-    if (naturalFemale) return naturalFemale;
-
-    const zhTwFemale = zh.find((v) =>
-      /zh[-_]?tw/i.test(v.lang || '') &&
-      !/hanhan|yunxi|desktop/i.test(v.name) &&
-      /(fem|woman|girl|lady|女)/i.test(v.name)
-    );
-    return zhTwFemale || zh.find((v) => /zh[-_]?tw/i.test(v.lang || '')) || zh[0] || null;
-  }
-
-  if ('speechSynthesis' in window && window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = () => { _voices = window.speechSynthesis.getVoices(); };
-  }
-
-  /* 只負責朗讀；回傳估計的說話長度（毫秒），泡泡要顯示多久由呼叫端決定 */
-  function speakText(text) {
-    if ('speechSynthesis' in window && window.speechSynthesis) {
-      try {
-        const u = new window.SpeechSynthesisUtterance(text);
-        const v = pickVoice();
-        if (v) { u.voice = v; u.lang = v.lang || 'zh-TW'; } else { u.lang = 'zh-TW'; }
-        u.volume = 1;
-        u.rate = 1.02;   // 輕快、自然的少女語速
-        u.pitch = 1.08;  // 微高但自然的清脆音調，消除 1.6 的變形機械感
-        window.speechSynthesis.speak(u);
-      } catch { /* 沒得朗讀就用文字泡泡 */ }
-    }
-    return Math.max(1200, Math.min(12000, (text.length || 1) * 200));
-  }
-  /* 沒有音檔的句子：合成語音 + 依字數估泡泡停留時間
+  /* 沒有可用錄音時只留字幕，避免以不同裝置的聲音破壞一致性。
      keep＝泡泡不自己收（由呼叫端決定）；linger＝說完後多留幾秒 */
-  function speakSynthesisFallback(text, keep, linger) {
-    const dur = speakText(text) + (linger || 0);
+  function showTextOnlyFallback(text, ms, keep, linger) {
+    const estimate = (text.length || 1) * 200;
+    const dur = Math.max(1200, Math.min(12000, ms || estimate) + (linger || 0));
     bubUntil = performance.now() + dur;
     clearTimeout(say.t);
     if (!keep) say.t = setTimeout(() => hideBubble(), dur);
@@ -380,13 +336,12 @@
     return VOICE_MAP[k] || VOICE_MAP[k.replace(/[～~！!？?]$/, '')];
   }
 
-  /* 只負責「出聲」：有錄音就播同一個女聲的音檔，沒有才用合成語音。
+  /* 只負責「出聲」：有錄音就播同一個女聲的音檔，音檔不可用時只留字幕。
      keep＝泡泡不自己收（例如等訪客回答）；linger＝說完後泡泡多留幾秒（給訪客點連結） */
   function speakLine(text, seq, ms, keep, linger) {
     const audioUrl = voiceUrl(text);
     if (!audioUrl) {
-      if (!audioUnlocked) { pendingSpeak = { text, ms, at: performance.now() }; return; }
-      speakSynthesisFallback(text, keep, linger);
+      showTextOnlyFallback(text, ms, keep, linger);
       return;
     }
     const audio = new Audio(audioUrl + AUDIO_VER);
@@ -403,8 +358,8 @@
         pendingSpeak = { text, ms, at: performance.now() };
         return;
       }
-      // 已互動過仍失敗（音檔異常）才無縫回退到調校後的自然 Web Speech
-      speakSynthesisFallback(text, keep, linger);
+      // 音檔仍無法播放時保留字幕，不改播各平台不同的合成聲
+      showTextOnlyFallback(text, ms, keep, linger);
     });
   }
 
