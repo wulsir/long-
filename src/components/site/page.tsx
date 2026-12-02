@@ -137,19 +137,19 @@ export function HomePage() {
         <ThemeButton />
       </div>
       <main
-        className="relative z-10 mx-auto w-full max-w-5xl px-5 pb-16 sm:px-8"
+        className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-16 sm:px-8 lg:px-10"
         style={{ paddingTop: "max(5rem, calc(env(safe-area-inset-top) + 4rem))" }}
       >
-        <div className="grid items-start gap-10 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-16">
+        <div className="grid items-start gap-10 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-16">
           <Identity onPlay={() => setVideoOpen(true)} />
           <div ref={columnRef} className="flex min-w-0 scroll-mt-2 flex-col gap-6">
             <CategoryBar active={category} onPick={pickCategory} />
             <div key={category} className="fade-in flex min-w-0 flex-col gap-8">
-              {shows("notes") ? <SlipCard /> : null}
               {shows("teaching") ? <Featured /> : null}
               {shows("teaching") ? (
                 <LinkList onQuiz={() => setQuizOpen(true)} onPhysicsQuiz={() => setPhysicsQuizOpen(true)} />
               ) : null}
+              {shows("notes") ? <SlipCard /> : null}
               {shows("activity") ? <Rhythm /> : null}
               {shows("activity") ? <Heatmap /> : null}
               {shows("notes") ? <ArticlesCard /> : null}
@@ -232,27 +232,15 @@ function QuickActions() {
     }
   }
 
-  function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
   return (
     <div className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
       <button
         type="button"
         onClick={copyLink}
-        className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-2 text-xs font-medium text-ink shadow-card transition-[transform,background-color] duration-200 ease-out hover:-translate-y-px hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-medium text-ink shadow-card transition-[transform,background-color] duration-200 ease-out hover:-translate-y-px hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         {copied ? <Check className="size-3.5" strokeWidth={2} /> : <Link2 className="size-3.5" strokeWidth={1.75} />}
-        {copied ? "已複製" : "複製連結"}
-      </button>
-      <button
-        type="button"
-        onClick={scrollToTop}
-        className="inline-flex items-center gap-1.5 rounded-full bg-wash px-3 py-2 text-xs font-medium text-ink shadow-card transition-[transform,background-color] duration-200 ease-out hover:-translate-y-px hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-      >
-        <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
-        回到頂端
+        {copied ? "已複製" : "分享頁面"}
       </button>
     </div>
   );
@@ -377,6 +365,9 @@ function SlipCard() {
 
 function Featured() {
   const [openNote, setOpenNote] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const remainingPieces = physicsPieces.slice(3);
+  const visiblePieces = showAll ? physicsPieces : physicsPieces.slice(0, 3);
 
   return (
     <section className="rounded-3xl bg-card p-5 shadow-card">
@@ -386,7 +377,7 @@ function Featured() {
         教學影片已經上線，六支實驗動畫也可以直接在站內操作。
       </p>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        {physicsPieces.map((piece, index) => (
+        {visiblePieces.map((piece, index) => (
           <a
             key={piece.href}
             href={piece.href}
@@ -407,6 +398,19 @@ function Featured() {
             <ArrowUpRight className="size-4 shrink-0" strokeWidth={1.75} />
           </a>
         ))}
+      </div>
+      <div className="mt-2 grid gap-2">
+        {remainingPieces.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={showAll}
+            onClick={() => setShowAll((value) => !value)}
+            className="flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-wash px-4 text-left text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            {showAll ? "收起延伸資源" : `展開其餘 ${remainingPieces.length} 個教學資源`}
+            <ChevronDown className={cn("size-4 transition-transform duration-200", showAll && "rotate-180")} strokeWidth={1.75} />
+          </button>
+        ) : null}
         <button
           type="button"
           aria-expanded={openNote}
@@ -424,8 +428,8 @@ function Featured() {
 
 function LinkList({ onQuiz, onPhysicsQuiz }: { onQuiz: () => void; onPhysicsQuiz: () => void }) {
   return (
-    <nav aria-label="精選連結" className="flex flex-col gap-2.5">
-      <p className="text-xs font-medium tracking-wide text-subtle">入口</p>
+    <nav aria-label="精選連結" className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <p className="text-xs font-medium tracking-wide text-subtle sm:col-span-2">延伸入口</p>
       {links.map((link) => (
         <LinkRow key={link.title} link={link} onQuiz={onQuiz} onPhysicsQuiz={onPhysicsQuiz} />
       ))}
@@ -536,28 +540,8 @@ function Rhythm() {
 }
 
 function Footer() {
-  const [copied, setCopied] = useState(false);
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   return (
     <footer className="flex flex-col items-center gap-3 pb-[env(safe-area-inset-bottom)] text-center lg:items-start lg:text-left">
-      <button
-        type="button"
-        onClick={copyLink}
-        className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-muted hover:bg-card hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-      >
-        {copied ? <Check className="size-3.5" strokeWidth={2} /> : <Link2 className="size-3.5" strokeWidth={1.75} />}
-        {copied ? "已複製" : "複製頁面連結"}
-      </button>
       <p className="text-xs text-subtle">© {new Date().getFullYear()} {profile.name}</p>
       <p className="text-xs leading-relaxed text-subtle">
         音樂：蕭邦〈練習曲 Op.10 No.3・離別〉
