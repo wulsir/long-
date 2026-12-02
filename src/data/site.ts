@@ -121,6 +121,11 @@ export const physicsPieces = [
     note: "原理之戰：物理法則 3D，可直接在站內玩。",
   },
   {
+    label: "摩擦力觀察室",
+    href: "/friction-experiment-learning.html",
+    note: "靜摩擦係數互動實驗與學習單。",
+  },
+  {
     label: "密立根油滴",
     href: "/物理實驗動畫/Millikan-Oil-Drop.html",
     note: "油滴實驗互動模擬。",
