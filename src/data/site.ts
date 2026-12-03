@@ -109,16 +109,19 @@ export const socials = [
   { label: "Email", href: `mailto:${profile.email}`, icon: "mail" as const },
 ];
 
+export const gameOptions = [
+  {
+    title: "原理之戰：物理法則 3D",
+    href: "/physics-game/",
+    note: "3D 開放世界，用物理原理解任務。",
+  },
+];
+
 export const physicsPieces = [
   {
     label: "教學影片",
     href: "https://youtu.be/TmxfccWpFWo?si=-bvrT1cRg63NRD0K",
     note: "一堂已經上線的物理 AI 課。",
-  },
-  {
-    label: "物理小遊戲",
-    href: "/physics-game/",
-    note: "原理之戰：物理法則 3D，可直接在站內玩。",
   },
   {
     label: "摩擦力觀察室",
