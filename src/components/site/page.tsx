@@ -5,6 +5,7 @@ import {
   Brain,
   Check,
   ChevronDown,
+  Gamepad2,
   Github,
   Instagram,
   Link2,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   experimentNote,
+  gameOptions,
   links,
   nowChips,
   physicsPieces,
@@ -366,6 +368,7 @@ function SlipCard() {
 function Featured() {
   const [openNote, setOpenNote] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [openGames, setOpenGames] = useState(false);
   const remainingPieces = physicsPieces.slice(3);
   const visiblePieces = showAll ? physicsPieces : physicsPieces.slice(0, 3);
 
@@ -376,6 +379,41 @@ function Featured() {
       <p className="mt-2 text-sm leading-relaxed text-muted">
         教學影片已經上線，六支實驗動畫也可以直接在站內操作。
       </p>
+      <div className="mt-4">
+        <button
+          type="button"
+          aria-expanded={openGames}
+          aria-controls="physics-games-list"
+          onClick={() => setOpenGames((value) => !value)}
+          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-sage px-4 py-3 text-left text-sm font-semibold text-paper shadow-card transition-[transform,background-color] duration-200 ease-out hover:-translate-y-px hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <Gamepad2 className="size-5 shrink-0" strokeWidth={1.75} />
+            <span>
+              <span className="block">遊戲傳送門</span>
+              <span className="mt-0.5 block text-xs font-normal text-paper/70">目前 {gameOptions.length} 款遊戲</span>
+            </span>
+          </span>
+          <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-200", openGames && "rotate-180")} strokeWidth={1.75} />
+        </button>
+        {openGames ? (
+          <div id="physics-games-list" className="mt-2 grid gap-2" aria-label="遊戲選項">
+            {gameOptions.map((game) => (
+              <a
+                key={game.href}
+                href={game.href}
+                className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-wash px-4 py-3 text-sm font-medium text-ink transition-colors hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate">{game.title}</span>
+                  <span className="mt-0.5 block text-xs font-normal text-subtle">{game.note}</span>
+                </span>
+                <ArrowUpRight className="size-4 shrink-0" strokeWidth={1.75} />
+              </a>
+            ))}
+          </div>
+        ) : null}
+      </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         {visiblePieces.map((piece, index) => (
           <a
