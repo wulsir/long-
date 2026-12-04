@@ -36,6 +36,7 @@ export const links: LinkItem[] = [
     subLinks: [
       { label: "GitHub 連結", href: "https://github.com/wulsir" },
       { label: "AI 歌曲", href: "/ai-songs/tianse-yi-an-ai-mv.mp4" },
+      { label: "AI 歌曲：隔著一場夢", href: "/ai-songs/ge-zhe-yi-chang-meng-mv.mp4" },
       { label: "AI 動畫製作", href: "/ai-animation/mi-gong-dong-hua-1.mp4" },
       { label: "AI短劇", href: "/ai-short/en-qing-1ji.mp4" },
     ],
