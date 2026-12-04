@@ -38,7 +38,7 @@ export const links: LinkItem[] = [
       {
         label: "AI 歌曲",
         children: [
-          { label: "天色已暗", href: "/ai-songs/tianse-yi-an-ai-mv.mp4" },
+          { label: "原有歌曲", href: "/ai-songs/tianse-yi-an-ai-mv.mp4" },
           { label: "隔著一場夢", href: "/ai-songs/ge-zhe-yi-chang-meng-mv.mp4" },
         ],
       },
