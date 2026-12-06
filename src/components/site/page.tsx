@@ -5,7 +5,6 @@ import {
   Brain,
   Check,
   ChevronDown,
-  Gamepad2,
   Github,
   Instagram,
   Link2,
@@ -16,20 +15,7 @@ import {
   Sun,
   Youtube,
 } from "lucide-react";
-import {
-  experimentNote,
-  gameOptions,
-  links,
-  nowChips,
-  physicsPieces,
-  profile,
-  rhythm,
-  slips,
-  socials,
-  taipeiDayNumber,
-  taipeiWeekIndex,
-  type LinkItem,
-} from "@/data/site";
+import { links, nowChips, profile, socials, type LinkItem } from "@/data/site";
 import { cn } from "@/lib/cn";
 import { FxAddon } from "@/components/fx-addon";
 import { LinkSheet } from "@/components/site/sheet";
@@ -38,6 +24,7 @@ import { PhysicsQuizDialog } from "@/components/site/physics-quiz";
 import { Heatmap } from "@/components/site/heatmap";
 import { ArticlesCard } from "@/components/site/articles";
 import { RecentUpdates } from "@/components/recent-updates";
+import { Featured, Rhythm, SlipCard } from "@/components/site/lab-modules";
 
 const iconButton =
   "flex size-11 items-center justify-center rounded-full bg-card text-ink shadow-card transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-px hover:bg-card-hover hover:text-ink hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
@@ -72,7 +59,7 @@ function CategoryBar({
 }) {
   return (
     <div
-      className="sticky top-0 z-20 -mx-2 bg-paper/92 px-2 backdrop-blur-md"
+      className="sticky top-0 z-[31] -mx-2 bg-paper/92 px-2 backdrop-blur-md"
       style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingBottom: "0.5rem" }}
     >
       <div
@@ -129,9 +116,56 @@ export function HomePage() {
     columnRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  useEffect(() => {
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const card = (event.target as HTMLElement | null)?.closest<HTMLElement>(".glass-surface");
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--spot-x", `${event.clientX - rect.left}px`);
+      card.style.setProperty("--spot-y", `${event.clientY - rect.top}px`);
+    };
+    document.addEventListener("pointermove", onPointerMove, { passive: true });
+
+    const observer = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer?.unobserve(entry.target);
+        }
+      }
+    }, { threshold: 0.01, rootMargin: "0px 0px -24px 0px" }) : null;
+    const reveal = (element: Element) => {
+      const node = element as HTMLElement;
+      if (node.classList.contains("reveal-ready")) return;
+      node.classList.add("reveal-ready");
+      const top = node.getBoundingClientRect().top;
+      if (!observer || top < window.innerHeight * 0.92) node.classList.add("is-visible");
+      else observer.observe(node);
+    };
+    document.querySelectorAll("[data-reveal]").forEach(reveal);
+    const mutations = new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach((node) => {
+          if (!(node instanceof Element)) return;
+          if (node.matches("[data-reveal]")) reveal(node);
+          node.querySelectorAll?.("[data-reveal]").forEach(reveal);
+        });
+      }
+    });
+    mutations.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      document.removeEventListener("pointermove", onPointerMove);
+      mutations.disconnect();
+      observer?.disconnect();
+    };
+  }, []);
+
   return (
     <div className="relative min-h-dvh overflow-x-clip">
       <FxAddon />
+      <div className="quantum-backdrop" aria-hidden="true" />
       <div
         className="fixed right-4 z-40 flex items-center gap-2 sm:right-6"
         style={{ top: "max(1rem, env(safe-area-inset-top))" }}
@@ -139,7 +173,7 @@ export function HomePage() {
         <ThemeButton />
       </div>
       <main
-        className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-16 sm:px-8 lg:px-10"
+        className="relative z-auto mx-auto w-full max-w-6xl px-5 pb-16 sm:px-8 lg:px-10"
         style={{ paddingTop: "max(5rem, calc(env(safe-area-inset-top) + 4rem))" }}
       >
         <div className="grid items-start gap-10 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-16">
@@ -233,7 +267,6 @@ function QuickActions() {
       setCopied(false);
     }
   }
-
   return (
     <div className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
       <button
@@ -302,171 +335,9 @@ function SocialRow() {
   );
 }
 
-function SlipCard() {
-  const [offset, setOffset] = useState(0);
-  const [showClass, setShowClass] = useState(false);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    try {
-      const stored = Number.parseInt(localStorage.getItem("physics-slip-offset") ?? "0", 10);
-      if (Number.isFinite(stored)) setOffset(stored);
-    } catch {
-      /* ignore */
-    }
-    setReady(true);
-  }, []);
-
-  const index = (taipeiDayNumber() + (ready ? offset : 0) + slips.length * 8) % slips.length;
-  const slip = slips[index] ?? slips[0];
-  if (!slip) return null;
-
-  function nextSlip() {
-    const next = offset + 1;
-    setOffset(next);
-    setShowClass(false);
-    try {
-      localStorage.setItem("physics-slip-offset", String(next));
-    } catch {
-      /* ignore */
-    }
-  }
-
-  return (
-    <section
-      className="rise-in rounded-3xl bg-card p-5 shadow-card"
-      aria-label="今日物理箋"
-      data-fx-spot="slip"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium tracking-wide text-subtle">今日物理箋</p>
-        <p className="text-xs text-sage">{slip.field}</p>
-      </div>
-      <h2 className="mt-3 font-display text-3xl tracking-tight text-ink">{slip.formula}</h2>
-      <p className="mt-2 text-sm font-medium text-ink">{slip.title}</p>
-      <p className="mt-2 min-h-12 text-sm leading-relaxed text-muted">{showClass ? slip.classroom : slip.line}</p>
-      <div className="mt-4 flex gap-2">
-        <button
-          type="button"
-          onClick={() => setShowClass((value) => !value)}
-          className="min-h-11 flex-1 rounded-2xl bg-ink px-3 text-sm font-medium text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          {showClass ? "看式子" : "看課堂"}
-        </button>
-        <button
-          type="button"
-          onClick={nextSlip}
-          className="min-h-11 flex-1 rounded-2xl bg-wash px-3 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          下一則
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function Featured() {
-  const [openNote, setOpenNote] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const [openGames, setOpenGames] = useState(false);
-  const remainingPieces = physicsPieces.slice(3);
-  const visiblePieces = showAll ? physicsPieces : physicsPieces.slice(0, 3);
-
-  return (
-    <section className="rounded-3xl bg-card p-5 shadow-card">
-      <p className="text-xs font-medium tracking-wide text-subtle">正在合作</p>
-      <h2 className="mt-2 font-display text-2xl text-ink">物理與 AI</h2>
-      <p className="mt-2 text-sm leading-relaxed text-muted">
-        教學影片已經上線，六支實驗動畫也可以直接在站內操作。
-      </p>
-      <div className="mt-4">
-        <button
-          type="button"
-          aria-expanded={openGames}
-          aria-controls="physics-games-list"
-          onClick={() => setOpenGames((value) => !value)}
-          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-sage px-4 py-3 text-left text-sm font-semibold text-paper shadow-card transition-[transform,background-color] duration-200 ease-out hover:-translate-y-px hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            <Gamepad2 className="size-5 shrink-0" strokeWidth={1.75} />
-            <span>
-              <span className="block">遊戲傳送門</span>
-              <span className="mt-0.5 block text-xs font-normal text-paper/70">目前 {gameOptions.length} 款遊戲</span>
-            </span>
-          </span>
-          <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-200", openGames && "rotate-180")} strokeWidth={1.75} />
-        </button>
-        {openGames ? (
-          <div id="physics-games-list" className="mt-2 grid gap-2" aria-label="遊戲選項">
-            {gameOptions.map((game) => (
-              <a
-                key={game.href}
-                href={game.href}
-                className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-wash px-4 py-3 text-sm font-medium text-ink transition-colors hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate">{game.title}</span>
-                  <span className="mt-0.5 block text-xs font-normal text-subtle">{game.note}</span>
-                </span>
-                <ArrowUpRight className="size-4 shrink-0" strokeWidth={1.75} />
-              </a>
-            ))}
-          </div>
-        ) : null}
-      </div>
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        {visiblePieces.map((piece, index) => (
-          <a
-            key={piece.href}
-            href={piece.href}
-            target={piece.href.startsWith("http") ? "_blank" : undefined}
-            rel="noreferrer noopener"
-            data-fx-spot={FX_SPOTS[piece.label]}
-            className={cn(
-              "flex min-h-12 items-center justify-between gap-3 rounded-2xl px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-              index === 0 ? "bg-ink text-paper" : "bg-wash text-ink",
-            )}
-          >
-            <span className="min-w-0">
-              <span className="block truncate">{piece.label}</span>
-              <span className={cn("mt-0.5 block text-xs", index === 0 ? "text-paper/70" : "text-subtle")}>
-                {piece.note}
-              </span>
-            </span>
-            <ArrowUpRight className="size-4 shrink-0" strokeWidth={1.75} />
-          </a>
-        ))}
-      </div>
-      <div className="mt-2 grid gap-2">
-        {remainingPieces.length > 0 ? (
-          <button
-            type="button"
-            aria-expanded={showAll}
-            onClick={() => setShowAll((value) => !value)}
-            className="flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-wash px-4 text-left text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            {showAll ? "收起延伸資源" : `展開其餘 ${remainingPieces.length} 個教學資源`}
-            <ChevronDown className={cn("size-4 transition-transform duration-200", showAll && "rotate-180")} strokeWidth={1.75} />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          aria-expanded={openNote}
-          onClick={() => setOpenNote((value) => !value)}
-          className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-wash px-4 text-left text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          實驗動畫進度
-          <ChevronDown className={cn("size-4 transition-transform duration-200", openNote && "rotate-180")} strokeWidth={1.75} />
-        </button>
-      </div>
-      {openNote ? <p className="mt-3 text-sm leading-relaxed text-muted">{experimentNote}</p> : null}
-    </section>
-  );
-}
-
 function LinkList({ onQuiz, onPhysicsQuiz }: { onQuiz: () => void; onPhysicsQuiz: () => void }) {
   return (
-    <nav aria-label="精選連結" className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
+    <nav aria-label="精選連結" data-reveal className="scroll-reveal grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
       <p className="text-xs font-medium tracking-wide text-subtle sm:col-span-2">延伸入口</p>
       {links.map((link) => (
         <LinkRow key={link.title} link={link} onQuiz={onQuiz} onPhysicsQuiz={onPhysicsQuiz} />
@@ -535,45 +406,6 @@ function LinkRow({ link, onQuiz, onPhysicsQuiz }: { link: LinkItem; onQuiz: () =
     <a href={link.href} target={external ? "_blank" : undefined} rel={external ? "noreferrer noopener" : undefined} className={linkCard}>
       {body}
     </a>
-  );
-}
-
-function Rhythm() {
-  const [picked, setPicked] = useState<number | null>(null);
-
-  useEffect(() => {
-    setPicked(taipeiWeekIndex());
-  }, []);
-
-  const active = picked === null ? null : rhythm[picked];
-
-  return (
-    <section aria-label="工作室節奏">
-      <p className="text-xs font-medium tracking-wide text-subtle">工作室節奏</p>
-      <div className="mt-3 grid grid-cols-7 gap-1.5">
-        {rhythm.map((item, index) => {
-          const selected = picked === index;
-          return (
-            <button
-              key={item.day}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setPicked(index)}
-              className={cn(
-                "flex min-h-14 flex-col items-center justify-center rounded-2xl px-1 text-xs transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                selected ? "bg-ink text-paper" : "bg-card text-ink shadow-card",
-              )}
-            >
-              <span className={selected ? "text-paper/70" : "text-subtle"}>{item.day}</span>
-              <span className="mt-0.5 font-medium">{item.title}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-3 min-h-12 text-sm leading-relaxed text-muted">
-        {active ? active.line : "點一天，看這間工作室怎麼排。"}
-      </p>
-    </section>
   );
 }
 
