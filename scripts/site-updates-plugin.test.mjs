@@ -80,24 +80,35 @@ test("readApiCommits 略過 merge commit，失敗回空陣列", async () => {
   assert.deepEqual(commits.map((c) => c.sha), ["sha0", "sha1"]);
   assert.deepEqual(await readApiCommits("wulsir/long-", async () => ({ ok: false, json: async () => [] })), []);
   assert.deepEqual(await readApiCommits("wulsir/long-", async () => { throw new Error("offline"); }), []);
-  assert.deepEqual(await readApiCommits("wulsir/long-", undefined), []);
+  assert.deepEqual(await readApiCommits("wulsir/long-", null), []);
 });
 
-test("collectCommits：git 歷史夠多就不打 API", async () => {
+test("collectCommits：本機歷史充足但 GitHub 更新較新時採用遠端", async () => {
   const calls = { n: 0 };
-  const gitOut = fakeCommits(8).map((c) => `${c.sha}\x1f${c.commit.author.date}\x1f${c.commit.message}\x1fp\x1e`).join("");
-  const { commits, source } = await collectCommits({ root: ".", repo: "wulsir/long-", deps: { execFile: async () => ok(gitOut), fetch: fakeFetch(fakeCommits(8), calls) } });
-  assert.equal(commits.length, 8);
-  assert.equal(source, "git 歷史 8 筆");
-  assert.equal(calls.n, 0);
+  const gitOut = Array.from({ length: 8 }, (_, i) => `local${i}\x1f2026-12-02T10:00:00Z\x1ffeat: 本機 ${i}\x1fp\x1e`).join("");
+  const apiCommits = [{ sha: "remote", parents: [{ sha: "p" }], commit: { author: { date: "2026-12-05T15:24:34Z" }, message: "feat: 遠端最新" } }];
+  const { commits, source } = await collectCommits({ root: ".", repo: "wulsir/long-", deps: { execFile: async () => ok(gitOut), fetch: fakeFetch(apiCommits, calls) } });
+  assert.deepEqual(commits.map((commit) => commit.sha), ["remote"]);
+  assert.equal(source, "GitHub API 1 筆（最新日期不早於本機）");
+  assert.equal(calls.n, 1);
 });
 
 test("collectCommits：git 筆數不足（淺層克隆）時改用比較多的 API 結果", async () => {
-  const gitOut = `only\x1f2026-12-01T00:00:00Z\x1ffeat: 唯一一筆\x1fp\x1e`;
+  const gitOut = `only\x1f2026-11-28T00:00:00Z\x1ffeat: 唯一一筆\x1fp\x1e`;
   const { commits, source } = await collectCommits({ root: ".", repo: "wulsir/long-", deps: { execFile: async () => ok(gitOut), fetch: fakeFetch(fakeCommits(6)) } });
   assert.equal(commits.length, 6);
   assert.equal(commits[0].sha, "sha0");
-  assert.equal(source, "GitHub API 6 筆（git 只有 1 筆）");
+  assert.equal(source, "GitHub API 6 筆（最新日期不早於本機）");
+});
+
+test("collectCommits：GitHub API 比本機舊時保留較新的 git 歷史", async () => {
+  const calls = { n: 0 };
+  const gitOut = `local\x1f2026-12-02T14:16:14+08:00\x1ffeat: 本機較新\x1fp\x1e`;
+  const api = [{ sha: "old", parents: [{ sha: "p" }], commit: { author: { date: "2026-12-01T10:00:00Z" }, message: "feat: 遠端舊資料" } }];
+  const { commits, source } = await collectCommits({ root: ".", repo: "wulsir/long-", deps: { execFile: async () => ok(gitOut), fetch: fakeFetch(api, calls) } });
+  assert.deepEqual(commits.map((commit) => commit.sha), ["local"]);
+  assert.equal(source, "git 歷史 1 筆");
+  assert.equal(calls.n, 1);
 });
 
 test("collectCommits：API 沒有比較多就保留 git 的結果；兩者皆無回空陣列", async () => {

@@ -7,10 +7,10 @@
  * 日期倒退」。改成打包時產生之後，清單一定對應到「這次部屬的 commit」。
  *
  * 來源順序：
- *   1. `git log`（本機 / 部屬環境的克隆，略過 merge commit）
- *   2. 筆數不足時（例如淺層克隆只有一兩筆）改抓 GitHub API，同一個 repo
- *   3. API 也沒有更多 → 用 git 的（連 merge commit 都算，只剩一筆 merge 時至少日期是對的）
- *   4. 什麼都沒有 → 空陣列，元件改用策展清單
+ *   1. GitHub API（遠端最新日期不早於本機時優先，避免長期預覽使用過期克隆）
+ *   2. 本機 git（API 不可用、空結果或本機歷史較新時）
+ *   3. 本機只剩 merge commit 時作為備援
+ *   4. 兩者皆無 → 空陣列，元件改用策展清單
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -131,9 +131,18 @@ export async function readApiCommits(repo, fetchImpl = globalThis.fetch) {
   }
 }
 
+function newestCommitTime(commits) {
+  let newest = Number.NEGATIVE_INFINITY;
+  for (const commit of commits) {
+    const timestamp = Date.parse(commit.date ?? "");
+    if (Number.isFinite(timestamp)) newest = Math.max(newest, timestamp);
+  }
+  return newest;
+}
+
 /**
- * 決定最後要顯示的 commit：git 歷史夠多就直接用；不夠（淺層克隆）再問 GitHub API，
- * API 比較多筆才改用 API。回傳 `{ commits, source }`，source 是給建置紀錄看的一句話。
+ * 遠端歷史可能比長期存活的本機克隆更新；以最新 commit 日期比較，
+ * 遠端較新或同日就用 API，否則保留本機歷史。回傳 source 供建置紀錄使用。
  */
 export async function collectCommits({ root, repo = DEFAULT_REPO, maxItems = MAX_ITEMS, deps = {} }) {
   const execFileImpl = deps.execFile ?? execFileAsync;
@@ -141,17 +150,17 @@ export async function collectCommits({ root, repo = DEFAULT_REPO, maxItems = MAX
 
   const fromGitAll = await readGitCommits(root, execFileImpl);
   const fromGit = fromGitAll.filter((commit) => !commit.merge);
+  const fromApi = await readApiCommits(repo, fetchImpl);
+  const apiNewest = newestCommitTime(fromApi);
+  const gitNewest = newestCommitTime(fromGit);
   let commits = fromGit;
   let source = `git 歷史 ${fromGit.length} 筆`;
-  if (fromGit.length < maxItems) {
-    const fromApi = await readApiCommits(repo, fetchImpl);
-    if (fromApi.length > fromGit.length) {
-      commits = fromApi;
-      source = `GitHub API ${fromApi.length} 筆（git 只有 ${fromGit.length} 筆）`;
-    } else if (fromGit.length === 0 && fromGitAll.length > 0) {
-      commits = fromGitAll;
-      source = `git 歷史含 merge ${fromGitAll.length} 筆（只剩 merge commit）`;
-    }
+  if (fromApi.length > 0 && Number.isFinite(apiNewest) && apiNewest >= gitNewest) {
+    commits = fromApi;
+    source = `GitHub API ${fromApi.length} 筆（最新日期不早於本機）`;
+  } else if (fromGit.length === 0 && fromGitAll.length > 0) {
+    commits = fromGitAll;
+    source = `git 歷史含 merge ${fromGitAll.length} 筆（只剩 merge commit）`;
   }
   return { commits: commits.slice(0, maxItems), source };
 }
