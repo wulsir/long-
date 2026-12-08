@@ -14,7 +14,7 @@
   if (window.__heroine) return;
   const E = window.PetEngine;
   const BASE = '/heroine/';
-  const AUDIO_VER = '?v=20261202a';   // 換錄音時更新，避免瀏覽器用到舊音檔
+  const AUDIO_VER = '?v=20261208a';   // 換錄音時更新，避免瀏覽器用到舊音檔
 
   const api = { ready: null, enable() {}, disable() {}, say() {}, react() {} };
   window.__heroine = api;

@@ -42,7 +42,7 @@ function gust(){for(let i=0;i<26;i++)layer.append(leaf({once:true,dur:rnd(4.2,8)
 
 /* ---------- 3D 女主角（取代小貓；模型與引擎在 /heroine/，需要時才載入） ---------- */
 const HERO_BASE='/heroine/';
-const HERO_VER='?v=20261202a';
+const HERO_VER='?v=20261208a';
 /* 第一次遇見的招呼：她習慣拉著訪客一起去看實驗 */
 const MEET_LINE='你來得正好！我要去看一滴不肯落地的油。陪我去嗎？';
 let heroP=null;
