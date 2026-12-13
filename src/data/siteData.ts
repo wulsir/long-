@@ -311,59 +311,72 @@ export const ARTICLES: Article[] = [
 
 export interface ActivityItem {
   date: string;
+  /** Full ISO timestamp, so the list can show 「x 小時前」 and stay current. */
+  at?: string;
   type: string;
   title: string;
   href?: string;
 }
 
+/** Last date the list was refreshed by scripts/sync-activity.mjs. */
+export const RECENT_ACTIVITY_SYNCED = '2026-12-13';
+
 export const RECENT_ACTIVITY: ActivityItem[] = [
   {
+    date: '12-13',
+    at: '2026-12-13T14:50:19Z',
+    type: '更新',
+    title: '找回物理小遊戲與作品集內容，上下視角改為 ±45°（共 90°）',
+    href: 'https://github.com/wulsir/long-/commit/9a017425c897d3a5c8d4e47192e48f5f7ec217f0',
+  },
+  {
+    date: '12-13',
+    at: '2026-12-13T14:29:23Z',
+    type: '更新',
+    title: '以 360° 版本取代整站，專案上移至 repo 根目錄',
+    href: 'https://github.com/wulsir/long-/commit/a4a21ba723333ddf3f6e75fdb4853830526d543d',
+  },
+  {
+    date: '12-13',
+    at: '2026-12-13T13:39:47Z',
+    type: '分享',
+    title: '360° 全景房間、星空穹頂與臉部特寫鏡頭',
+    href: 'https://github.com/wulsir/long-/commit/d447f794b962cb800f5b9e850445bace3d261616',
+  },
+  {
     date: '12-08',
+    at: '2026-12-08T04:12:42Z',
     type: '分享',
     title: '統一全站 30 句女主角巡場台詞音軌為 zh-TW-HsiaoChenNeural',
     href: 'https://github.com/wulsir/long-/commit/5370212dc7b53d02440220d41890085d7cfdc200',
   },
   {
     date: '12-06',
+    at: '2026-12-06T07:32:19Z',
     type: '更新',
     title: 'restore nested AI songs menu',
     href: 'https://github.com/wulsir/long-/commit/19cc2b012adad78b226308ebec51528c9dd947f0',
   },
   {
     date: '12-06',
+    at: '2026-12-06T07:27:08Z',
     type: '分享',
     title: 'refresh homepage and fix recent activity dates (#11)',
     href: 'https://github.com/wulsir/long-/commit/ac1bbb352d45c194aa25fb67100039fa8d44c0ea',
   },
   {
     date: '12-05',
+    at: '2026-12-05T15:24:34Z',
     type: '分享',
     title: '更新物理小遊戲為 1205 版本',
     href: 'https://github.com/wulsir/long-/commit/997515153b7e6997d868eef61cbbb7678c46ac36',
   },
   {
     date: '12-04',
+    at: '2026-12-04T09:40:12Z',
     type: '更新',
     title: 'Name existing AI song 天色已暗',
     href: 'https://github.com/wulsir/long-/commit/ec6b44a7f88c510f191fc73d91ba0d68ec42f03b',
-  },
-  {
-    date: '12-04',
-    type: '更新',
-    title: 'Use neutral label for existing song',
-    href: 'https://github.com/wulsir/long-/commit/1cd56081f92edd7808756366e04a2b51305b61f6',
-  },
-  {
-    date: '12-04',
-    type: '更新',
-    title: 'Group AI songs under portfolio menu',
-    href: 'https://github.com/wulsir/long-/commit/fac72b3f07f077c8e8267dc73fb5fb10544a8447',
-  },
-  {
-    date: '12-04',
-    type: '更新',
-    title: 'Add music video to portfolio',
-    href: 'https://github.com/wulsir/long-/commit/0916ae78216e80cc151356f7cefe806cfac3bec1',
   },
 ];
 
@@ -619,6 +632,36 @@ export function getTaipeiDayOfYear(date = new Date()): number {
   return Math.floor((cur - start) / 86400000);
 }
 
+/** 「12-13」for an item, always in Taipei time. */
+export function getActivityDate(item: ActivityItem): string {
+  if (!item.at) return item.date;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei',
+    month: '2-digit',
+    day: '2-digit',
+  })
+    .format(new Date(item.at))
+    .split('-');
+  return `${parts[0]}-${parts[1]}`;
+}
+
+/**
+ * How long ago an item happened, so the list keeps pace with today's date
+ * instead of showing a frozen string. Falls back to the date past a week.
+ */
+export function getActivityAge(item: ActivityItem, now = new Date()): string {
+  const ago = now.getTime() - new Date(item.at ?? `${item.date}T00:00:00+08:00`).getTime();
+  if (Number.isNaN(ago)) return item.date;
+  const mins = Math.floor(ago / 60000);
+  if (mins < 1) return '剛剛';
+  if (mins < 60) return `${mins} 分鐘前`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} 小時前`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} 天前`;
+  return getActivityDate(item);
+}
+
 export function getActivityBadge(item: ActivityItem): { label: string; tone: 'lab' | 'note' | 'default' } {
   if (item.title.includes('實驗動畫') || item.title.includes('油滴') || item.title.includes('拉塞福')) {
     return { label: '實驗動畫', tone: 'lab' };
@@ -639,6 +682,9 @@ export function getActivitySummary(item: ActivityItem): string {
   if (lab) return lab.note;
   if (item.title.includes('實驗動畫')) {
     return '六支物理實驗動畫已上線，包含油滴、散射、陰極射線、單擺、牛頓定律與歐姆定律。';
+  }
+  if (item.title.includes('360°')) {
+    return '整站換成可自由轉動的 360° 環景：左右一圈、上下 90°，還能拉近到女主角的臉。';
   }
   if (item.title.includes('軌道時鐘')) {
     return '首頁新增桃園時間、今日物理箋與工作室節奏，讓個人網站多一點每日更新的感覺。';
