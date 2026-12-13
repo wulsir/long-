@@ -1,16 +1,16 @@
 import avatarImg from '../assets/avatar.jpg';
 
-export const ORIGIN = 'https://long-ten-alpha.vercel.app';
+// Same-origin now: the game, the lab animations and the AI films live in this
+// project's public/ folder, so links stay relative and work on any host.
+export const ORIGIN = '';
 
 export function resolveUrl(href: string): string {
   if (!href) return href;
   if (href.startsWith('http://') || href.startsWith('https://') || href.startsWith('mailto:') || href.startsWith('#')) {
     return href;
   }
-  if (href.startsWith('/')) {
-    return `${ORIGIN}${href}`;
-  }
-  return `${ORIGIN}/${href}`;
+  if (href.startsWith('/')) return href;
+  return `/${href}`;
 }
 
 export const PROFILE = {

@@ -10,3 +10,7 @@ playwright-report/
 
 # 使用者上傳的原始素材包，不進版控
 google_drive/
+
+# dist 只保留建置好的單檔，其餘由 public/ 在 build 時複製
+dist/*
+!dist/index.html

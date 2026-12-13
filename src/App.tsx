@@ -6,7 +6,6 @@ import {
   gradeLogicQuiz,
   gradePhysicsQuiz,
   LOGIC_QUIZ,
-  ORIGIN,
   PHYSICS_QUIZ,
   PROFILE,
   type CategoryId,
@@ -133,7 +132,8 @@ export function App() {
       if (e.button || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || !(e.target instanceof Element))
         return;
       const a = e.target.closest<HTMLAnchorElement>('a[href]');
-      if (!a || a.origin !== ORIGIN || a.closest('.media-viewer') || a.hasAttribute('download')) return;
+      if (!a || a.origin !== location.origin || a.closest('.media-viewer') || a.hasAttribute('download'))
+        return;
       e.preventDefault();
       const title = a.dataset.title ?? a.textContent?.trim() ?? PROFILE.name;
       setViewer({ title, url: a.href });
