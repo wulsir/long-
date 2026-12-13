@@ -1,0 +1,492 @@
+@import "tailwindcss";
+@import "./studio.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: 'Noto Sans TC';
+  src: url('/fonts/notosanstc.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Serif TC';
+  src: url('/fonts/notoseriftc.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/fonts/cormorantgaramond.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cinzel';
+  src: url('/fonts/cinzel.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f4f1ec;
+  --card: #fffcf7;
+  --card-hover: #f7f2ea;
+  --wash: #ebe6dc;
+  --ink: #1a1916;
+  --muted: #5f5a52;
+  --subtle: #7f7970;
+  --line: #e4ddd3;
+  --sage: #4f5f53;
+  --sage-tint: color-mix(in srgb, #4f5f53 14%, transparent);
+  --focus: #c9c2b6;
+  --maple-amber: #c47a3a;
+  --maple-rust: #b35a32;
+  --maple-wine: #8a4336;
+  --glass-surface: color-mix(in srgb, var(--card) 74%, transparent);
+  --glass-surface-strong: color-mix(in srgb, var(--card) 86%, transparent);
+  --glass-edge: color-mix(in srgb, var(--ink) 11%, transparent);
+  --glass-highlight: rgba(255, 255, 255, 0.72);
+  --elev: 0 0 0 1px rgba(26, 25, 22, 0.07), 0 8px 24px -12px rgba(26, 25, 22, 0.14),
+    0 2px 6px rgba(26, 25, 22, 0.05);
+  --elev-hover: 0 0 0 1px rgba(26, 25, 22, 0.14), 0 22px 44px -18px rgba(26, 25, 22, 0.24),
+    0 6px 14px -4px rgba(26, 25, 22, 0.09);
+  --elev-slab: 0 0 0 1px rgba(26, 25, 22, 0.09), 0 28px 60px -28px rgba(26, 25, 22, 0.2),
+    0 1px 0 inset rgba(255, 255, 255, 0.75);
+  color-scheme: light;
+}
+
+.dark {
+  --paper: #12110f;
+  --card: #1c1a17;
+  --card-hover: #26231f;
+  --wash: #28241f;
+  --ink: #f0ebe3;
+  --muted: #b0a79a;
+  --subtle: #857d72;
+  --line: #302b25;
+  --sage: #9aab9c;
+  --sage-tint: color-mix(in srgb, #9aab9c 18%, transparent);
+  --focus: #5c564e;
+  --maple-amber: #d59a5c;
+  --maple-rust: #c27852;
+  --maple-wine: #c4897a;
+  --glass-surface: color-mix(in srgb, var(--card) 72%, transparent);
+  --glass-surface-strong: color-mix(in srgb, var(--card) 86%, transparent);
+  --glass-edge: color-mix(in srgb, var(--ink) 14%, transparent);
+  --glass-highlight: rgba(255, 245, 230, 0.12);
+  --elev: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 10px 26px -12px rgba(0, 0, 0, 0.6);
+  --elev-hover: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 24px 48px -18px rgba(0, 0, 0, 0.78);
+  --elev-slab: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 32px 68px -28px rgba(0, 0, 0, 0.75),
+    0 1px 0 inset rgba(255, 245, 230, 0.12);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-card-hover: var(--card-hover);
+  --color-wash: var(--wash);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-sage: var(--sage);
+  --color-sage-tint: var(--sage-tint);
+  --color-focus: var(--focus);
+  --color-maple-amber: var(--maple-amber);
+  --color-maple-rust: var(--maple-rust);
+  --color-maple-wine: var(--maple-wine);
+  --color-glass-edge: var(--glass-edge);
+  --font-sans: "Noto Sans TC", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Noto Serif TC", "Noto Sans TC", ui-serif, Georgia, serif;
+  --shadow-card: var(--elev);
+  --shadow-card-hover: var(--elev-hover);
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-x: clip;
+  transition: background-color 350ms ease, color 350ms ease;
+}
+
+button:not(:disabled), a[href] { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--maple-amber); outline-offset: 4px; }
+::selection { background-color: #d6a65280; }
+
+/* 3D architectural frosted glass slab */
+.slab-3d {
+  position: relative;
+  background: var(--glass-surface);
+  box-shadow: var(--elev-slab);
+  border: 1px solid var(--glass-edge);
+  transition: box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 320ms ease, border-color 320ms ease;
+}
+
+.slab-3d::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    520px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+    color-mix(in srgb, var(--maple-amber) 12%, transparent),
+    transparent 62%
+  );
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+.slab-3d:hover::before {
+  opacity: 1;
+}
+
+/* Subtle top specular bevel for 3D thickness */
+.slab-3d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 var(--glass-highlight),
+    inset 0 -2px 0 color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+/* 3D tilt interactive card */
+.tilt-card {
+  position: relative;
+  backdrop-filter: none;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tilt-card.is-tilting {
+  transform-style: preserve-3d;
+  transition: transform 80ms linear, box-shadow 220ms ease;
+}
+
+.tilt-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    300px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 252, 245, 0.42),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 240ms ease;
+  z-index: 2;
+}
+
+.dark .tilt-sheen {
+  background: radial-gradient(
+    300px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(213, 154, 92, 0.16),
+    transparent 60%
+  );
+}
+
+.tilt-card:hover .tilt-sheen {
+  opacity: 1;
+}
+
+.is-tilting .depth-layer-1 {
+  transform: translateZ(10px);
+}
+.is-tilting .depth-layer-2 {
+  transform: translateZ(20px);
+}
+.depth-layer-3 {
+  transform: translateZ(30px);
+}
+
+/* Scroll-triggered 3D reveal */
+.reveal-3d {
+  opacity: 0;
+  transform: perspective(1200px) translate3d(0, 38px, -36px) rotateX(6deg);
+  transition: opacity 720ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.reveal-3d.is-visible {
+  opacity: 1;
+  transform: perspective(1200px) translate3d(0, 0, 0) rotateX(0deg);
+}
+
+/* Hero rise-in */
+@keyframes heroRise3D {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) translate3d(0, 26px, -24px) rotateX(5deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg);
+  }
+}
+
+.hero-rise {
+  animation: heroRise3D 860ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 3D modal entrance */
+@keyframes modalPop3D {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) translate3d(0, 28px, -60px) rotateX(8deg) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
+  }
+}
+
+.modal-3d {
+  animation: modalPop3D 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 3D miniature portal diorama animations */
+@keyframes dioramaFloat {
+  0%, 100% { transform: translateZ(18px) translateY(0px); }
+  50% { transform: translateZ(24px) translateY(-4px); }
+}
+@keyframes dioramaSwing {
+  0%, 100% { transform: rotate(-22deg); }
+  50% { transform: rotate(22deg); }
+}
+@keyframes dioramaSpin {
+  from { transform: rotateZ(0deg); }
+  to { transform: rotateZ(360deg); }
+}
+@keyframes dioramaSpin3D {
+  from { transform: rotateX(64deg) rotateZ(0deg); }
+  to { transform: rotateX(64deg) rotateZ(360deg); }
+}
+@keyframes dioramaPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+@keyframes dioramaSlide {
+  0%, 100% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+}
+@keyframes dioramaBeam {
+  0% { stroke-dashoffset: 180; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes dioramaDash {
+  to { stroke-dashoffset: -28; }
+}
+
+.diorama-stage {
+  perspective: 600px;
+  transform-style: preserve-3d;
+  overflow: hidden;
+  position: relative;
+}
+
+.diorama-grid {
+  position: absolute;
+  inset: -40% -20% -20% -20%;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+  transform: perspective(260px) rotateX(62deg) translateY(18px);
+  transform-origin: center bottom;
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent 85%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent 85%);
+  pointer-events: none;
+}
+
+/* 3D Extruded Heatmap */
+.heatmap-stage {
+  perspective: 1300px;
+  perspective-origin: 50% 42%;
+}
+
+.heatmap-board-3d {
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.heatmap-cell-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease;
+}
+
+.heatmap-cell-3d:hover {
+  transform: translateZ(calc(var(--h, 0px) + 6px)) !important;
+  filter: brightness(1.08);
+  z-index: 10;
+}
+
+.heatmap-cell-3d .hm-front,
+.heatmap-cell-3d .hm-side {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 1px;
+}
+
+.heatmap-cell-3d .hm-front {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--h, 0px);
+  transform-origin: bottom center;
+  transform: rotateX(-90deg);
+  filter: brightness(0.76);
+}
+
+.heatmap-cell-3d .hm-side {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--h, 0px);
+  transform-origin: center right;
+  transform: rotateY(90deg);
+  filter: brightness(0.62);
+}
+
+/* 3D Rhythm Pillar */
+.rhythm-key {
+  transform-style: preserve-3d;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms ease, background-color 240ms ease;
+}
+
+.rhythm-key:hover {
+  transform: perspective(600px) translateY(-4px) rotateX(6deg);
+}
+
+.rhythm-key.is-selected {
+  transform: perspective(600px) translateY(-7px) translateZ(12px) rotateX(4deg);
+}
+
+/* Custom Range Slider */
+input[type="range"].physics-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].physics-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--sage);
+  border: 2.5px solid var(--card);
+  box-shadow: 0 3px 10px rgba(26, 25, 22, 0.28);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+input[type="range"].physics-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  background: var(--maple-amber);
+}
+
+input[type="range"].physics-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--sage);
+  border: 2.5px solid var(--card);
+  box-shadow: 0 3px 10px rgba(26, 25, 22, 0.28);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+/* Search mark highlight */
+.article-highlight {
+  background: color-mix(in srgb, var(--maple-amber) 28%, transparent);
+  color: var(--ink);
+  border-radius: 0.25rem;
+  padding: 0 0.15rem;
+}
+
+/* Mobile avatar orbit fallback ring */
+@keyframes orbitRotateCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes orbitRotateCCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+.orbit-cw {
+  animation: orbitRotateCW 14s linear infinite;
+}
+.orbit-ccw {
+  animation: orbitRotateCCW 22s linear infinite;
+}
+.orbit-counter-cw {
+  animation: orbitRotateCCW 14s linear infinite;
+}
+.orbit-counter-ccw {
+  animation: orbitRotateCW 22s linear infinite;
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-3d {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .hero-rise,
+  .modal-3d,
+  .orbit-cw,
+  .orbit-ccw,
+  .orbit-counter-cw,
+  .orbit-counter-ccw {
+    animation: none !important;
+  }
+  .tilt-card,
+  .rhythm-key,
+  .heatmap-board-3d,
+  .heatmap-cell-3d {
+    transition: none !important;
+  }
+}
