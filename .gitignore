@@ -7,3 +7,6 @@ node_modules/
 workspace/
 test-results/
 playwright-report/
+
+# 使用者上傳的原始素材包，不進版控
+google_drive/
