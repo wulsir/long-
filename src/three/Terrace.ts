@@ -9,8 +9,8 @@ const BASE_FOV = 42;
 const YAW_RATE = 0.92;
 /** drag units → radians of vertical look-around */
 const PITCH_RATE = 1.1;
-/** ±85°: the full 180° vertical sweep */
-const PITCH_MAX = 1.48;
+/** ±45°: a 90° vertical sweep, from level up to the sky and down to the floor. */
+const PITCH_MAX = Math.PI / 4;
 /** The ring carries the painting a little past both its edges, so no gap opens
  *  at the horizon; the dome and the cloud sea fill the rest of the sphere. */
 const EDGE = 0.06;

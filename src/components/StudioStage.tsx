@@ -37,9 +37,11 @@ function softwareGraphics(renderer: WebGLRenderer | null) {
 }
 
 // Drag is measured in "pan units". Horizontally the stage wraps seamlessly, so
-// a swipe keeps turning past the seam; vertically the room tilts through the
-// whole 180° and the map runs from just above eye level to straight overhead.
-const ROOM_TILT = 1.36;
+// a swipe keeps turning past the seam; vertically the room tilts through 90°
+// (±45°) and the map runs from just above eye level to straight overhead.
+// ROOM_TILT is in pan units: Terrace turns PITCH_RATE (1.1 rad) per unit, so
+// 0.714 × 1.1 ≈ π/4.
+const ROOM_TILT = Math.PI / 4 / 1.1;
 const MAP_PITCH = { min: -0.35, max: 1.35 };
 // Room zoom reaches a close-up of the guide and pulls back to the panorama.
 const ZOOM = { room: [0.6, 6.4], map: [0.58, 2.4] };
