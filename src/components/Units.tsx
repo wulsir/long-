@@ -21,7 +21,9 @@ import {
   PROFILE,
   RECENT_ACTIVITY,
   WEEKLY_RHYTHM,
+  getActivityAge,
   getActivityBadge,
+  getActivityDate,
   getActivitySummary,
   getTaipeiDayOfYear,
   type FeaturedLink,
@@ -916,6 +918,13 @@ export function ArticlesSection() {
    ========================================================= */
 export function RecentActivitySection() {
   const [expanded, setExpanded] = useState<string | null>(null);
+  // Re-render once a minute so 「x 小時前」 tracks the wall clock, including the
+  // moment the date rolls over in Taipei.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   return (
     <section
@@ -929,7 +938,9 @@ export function RecentActivitySection() {
           <p className="text-xs font-medium tracking-wide text-subtle">最近動態</p>
           <h2 className="mt-1 font-display text-xl text-ink sm:text-2xl">工作室留下的痕跡</h2>
         </div>
-        <span className="text-xs text-subtle tabular-nums">{RECENT_ACTIVITY.length} 則紀錄</span>
+        <span className="text-xs text-subtle tabular-nums">
+          {RECENT_ACTIVITY.length} 則紀錄 · 最新 {getActivityAge(RECENT_ACTIVITY[0], now)}
+        </span>
       </div>
 
       <ul className="mt-4 flex flex-col gap-2">
@@ -948,7 +959,12 @@ export function RecentActivitySection() {
                 onClick={() => setExpanded((prev) => (prev === key ? null : key))}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <span className="shrink-0 text-xs text-subtle tabular-nums">{item.date}</span>
+                <span
+                  className="w-14 shrink-0 text-xs text-subtle tabular-nums"
+                  title={item.at ?? item.date}
+                >
+                  {getActivityDate(item)}
+                </span>
                 <span
                   className={cn(
                     'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium',

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sync:activity": "node scripts/sync-activity.mjs"
   },
   "dependencies": {
     "@types/three": "^0.187.0",

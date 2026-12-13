@@ -100,7 +100,8 @@
   --color-maple-rust: var(--maple-rust);
   --color-maple-wine: var(--maple-wine);
   --color-glass-edge: var(--glass-edge);
-  --font-sans: "Noto Sans TC", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Noto Sans TC", "PingFang TC", "Hiragino Sans GB", "Noto Sans CJK TC",
+    "Noto Sans CJK SC", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: "Noto Serif TC", "Noto Sans TC", ui-serif, Georgia, serif;
   --shadow-card: var(--elev);
   --shadow-card-hover: var(--elev-hover);
