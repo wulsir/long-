@@ -5,6 +5,5 @@ node_modules/
 .env.*
 .vercel/
 workspace/
-
-# 3D 場景專案的相依套件（保留 dist 產物與素材）
-artifacts/conv3d-360/node_modules/
+test-results/
+playwright-report/
