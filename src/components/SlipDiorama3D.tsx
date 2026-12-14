@@ -70,8 +70,14 @@ export function SlipDiorama3D({ formula, freq, wavelength, dark }: SlipDiorama3D
     controls.dampingFactor = 0.07;
     controls.enableZoom = false;
     controls.enablePan = false;
+    // Hold either mouse button to turn the diorama; never on hover alone.
+    controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+    controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
     controls.minPolarAngle = 0.45;
     controls.maxPolarAngle = Math.PI * 0.62;
+    // The right button rotates, so keep the browser menu from popping up.
+    const noMenu = (e: Event) => e.preventDefault();
+    renderer.domElement.addEventListener('contextmenu', noMenu);
 
     const hemi = new THREE.HemisphereLight('#fffaf0', '#9f9687', 1.8);
     scene.add(hemi);
@@ -465,6 +471,7 @@ export function SlipDiorama3D({ formula, freq, wavelength, dark }: SlipDiorama3D
       io.disconnect();
       ro.disconnect();
       controls.dispose();
+      renderer.domElement.removeEventListener('contextmenu', noMenu);
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         mesh.geometry?.dispose();

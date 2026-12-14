@@ -465,7 +465,7 @@ export function PhysicsWorld3D({
         </aside>
       ) : map ? (
         <div className="map-caption" aria-live="polite">
-          拖曳旋轉・縮放視角・點選單元前往
+          按住左鍵或右鍵拖曳旋轉・滾輪縮放・點選單元前往
         </div>
       ) : detail ? (
         <div className="reading-panel" role="region" aria-label={`${station.label}內容`} key={station.id}>
