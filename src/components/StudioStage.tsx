@@ -87,7 +87,6 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
     const press = new Vector2();
     const aim = new Vector2();
     const drag = new Vector2();
-    const pointer = new Vector2();
     const pan = new Vector2();
     const wanted = new Vector2();
     let w = 0,
@@ -144,7 +143,10 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
       );
     }
     function pressDown(e: PointerEvent) {
-      if (view.current.trip || e.button !== 0 || (e.target as Element).closest('button')) return;
+      // The view moves only while a mouse button is held: left or right. Touch
+      // and pen report button 0 on press, so they keep working unchanged.
+      if (view.current.trip || (e.button !== 0 && e.button !== 2) || (e.target as Element).closest('button'))
+        return;
       surface.setPointerCapture(e.pointerId);
       points.set(e.pointerId, new Vector2(e.clientX, e.clientY));
       press.set(e.clientX, e.clientY);
@@ -158,13 +160,8 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
     function move(e: PointerEvent) {
       if (view.current.trip) return;
       if (!points.has(e.pointerId)) {
-        if (e.pointerType === 'mouse' && !reduced.matches) {
-          // Gentle look-around that follows the cursor; never fights a drag, and
-          // fades out as the lens closes in (there a few pixels would swing the
-          // whole frame).
-          const ease = MathUtils.clamp(1 / zoomGoal, 0.12, 1);
-          pointer.set((e.clientX / w - 0.5) * 0.3 * ease, (0.5 - e.clientY / h) * 0.18 * ease);
-        }
+        // Hovering never steers the camera; only a held left/right button (or a
+        // touch) moves the view.
         surface.style.cursor = hit(e) >= 0 ? 'pointer' : 'grab';
         return;
       }
@@ -190,7 +187,7 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
         press.copy(Array.from(points.values())[0]);
         aim.copy(drag);
       }
-      if (!dragged && e.type === 'pointerup') {
+      if (!dragged && e.type === 'pointerup' && e.button === 0) {
         const target = hit(e);
         if (target >= 0) view.current.enter(target);
       }
@@ -216,6 +213,9 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
     surface.addEventListener('pointermove', move);
     surface.addEventListener('pointerup', up);
     surface.addEventListener('pointercancel', up);
+    // The right button drags the view, so the browser menu must not pop up.
+    const noMenu = (e: Event) => e.preventDefault();
+    surface.addEventListener('contextmenu', noMenu);
     window.addEventListener('wheel', wheel, { passive: false });
 
     const loop = (now: number) => {
@@ -234,7 +234,6 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
         zoomGoal = 1;
         aim.set(0, 0);
         drag.set(0, 0);
-        pointer.set(0, 0);
         mapBaked = false;
       }
       if (changed) {
@@ -253,7 +252,7 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
         }
       }
       const k = Math.min(1, dt * (software ? 18 : 9));
-      wanted.copy(drag).add(pointer);
+      wanted.copy(drag);
       pan.lerp(wanted, k);
       if (pan.distanceTo(wanted) < 0.002) pan.copy(wanted);
       zoom += (zoomGoal - zoom) * k;
@@ -312,6 +311,7 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
       surface.removeEventListener('pointermove', move);
       surface.removeEventListener('pointerup', up);
       surface.removeEventListener('pointercancel', up);
+      surface.removeEventListener('contextmenu', noMenu);
       window.removeEventListener('wheel', wheel);
       atlas?.dispose();
       terrace?.dispose();
