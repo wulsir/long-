@@ -325,6 +325,13 @@ export const RECENT_ACTIVITY_SYNCED = '2026-12-15';
 export const RECENT_ACTIVITY: ActivityItem[] = [
   {
     date: '12-15',
+    at: '2026-12-15T14:44:13Z',
+    type: '更新',
+    title: '加入第3首AI歌手歌曲為 AI 歌曲第三首',
+    href: 'https://github.com/wulsir/long-/commit/75d5106b88f85d607ad26bc87eafeb87db80a835',
+  },
+  {
+    date: '12-15',
     at: '2026-12-15T06:47:20Z',
     type: '更新',
     title: '作品集 AI 歌曲第一首更換為「天色已暗MV圖片版.mp4」',
@@ -399,13 +406,6 @@ export const RECENT_ACTIVITY: ActivityItem[] = [
     type: '更新',
     title: 'restore nested AI songs menu',
     href: 'https://github.com/wulsir/long-/commit/19cc2b012adad78b226308ebec51528c9dd947f0',
-  },
-  {
-    date: '12-06',
-    at: '2026-12-06T07:27:08Z',
-    type: '分享',
-    title: 'refresh homepage and fix recent activity dates (#11)',
-    href: 'https://github.com/wulsir/long-/commit/ac1bbb352d45c194aa25fb67100039fa8d44c0ea',
   },
 ];
 
