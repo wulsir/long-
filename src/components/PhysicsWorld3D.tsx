@@ -352,7 +352,22 @@ export function PhysicsWorld3D({
       data-unit={station.id}
       data-open={detail}
     >
-      <StudioStage index={index} trip={trip} map={map} reading={detail} arrive={arrive} enter={travel} />
+      <StudioStage
+        index={index}
+        trip={trip}
+        map={map}
+        reading={detail}
+        arrive={arrive}
+        enter={travel}
+        overview={() => {
+          // Pulling back past the room's panorama lifts out to the all-units
+          // overview of the archipelago.
+          setMap(true);
+          setTrip(null);
+          setTour(false);
+          setDetail(false);
+        }}
+      />
       <header className="sky-header">
         <button type="button" onClick={home} aria-label="physics long 首頁" className="sky-wordmark">
           <ObservatoryMark />
