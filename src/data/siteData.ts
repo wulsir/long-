@@ -54,7 +54,7 @@ export const FEATURED_LINKS: FeaturedLink[] = [
       {
         label: 'AI 歌曲',
         children: [
-          { label: '天色已暗', href: resolveUrl('/ai-songs/tianse-yi-an-ai-mv.mp4') },
+          { label: '天色已暗', href: resolveUrl('/ai-songs/tianse-yi-an-tu-pian-ban-mv.mp4') },
           { label: '隔著一場夢', href: resolveUrl('/ai-songs/ge-zhe-yi-chang-meng-mv.mp4') },
         ],
       },
