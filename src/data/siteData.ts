@@ -319,9 +319,51 @@ export interface ActivityItem {
 }
 
 /** Last date the list was refreshed by scripts/sync-activity.mjs. */
-export const RECENT_ACTIVITY_SYNCED = '2026-12-13';
+export const RECENT_ACTIVITY_SYNCED = '2026-12-15';
 
 export const RECENT_ACTIVITY: ActivityItem[] = [
+  {
+    date: '12-15',
+    at: '2026-12-15T06:47:20Z',
+    type: '更新',
+    title: '作品集 AI 歌曲第一首更換為「天色已暗MV圖片版.mp4」',
+    href: 'https://github.com/wulsir/long-/commit/d6de0d03ce70a04e7aee6799cc6ac7276d898ec2',
+  },
+  {
+    date: '12-15',
+    at: '2026-12-15T06:17:00Z',
+    type: '分享',
+    title: '視角上下 180 度、貼臉特寫與拉遠到所有單元全景',
+    href: 'https://github.com/wulsir/long-/commit/e245989eb0d0964665e8d8b6aa0dbe76e21b1ffe',
+  },
+  {
+    date: '12-14',
+    at: '2026-12-14T14:16:32Z',
+    type: '更新',
+    title: '滑鼠按住左鍵或右鍵才能移動 3D 視角',
+    href: 'https://github.com/wulsir/long-/commit/7c29fdb6eb6026478eda50576f1a02b2126a5848',
+  },
+  {
+    date: '12-14',
+    at: '2026-12-14T07:28:18Z',
+    type: '分享',
+    title: '還原全站 30 句氣音女聲音軌並更新快取版本',
+    href: 'https://github.com/wulsir/long-/commit/5d3847926778f2ac407a1a2c5d6d53eef2b7f210',
+  },
+  {
+    date: '12-14',
+    at: '2026-12-14T05:27:07Z',
+    type: '分享',
+    title: '更新物理小遊戲為 1209 MP4 開場動畫版',
+    href: 'https://github.com/wulsir/long-/commit/edfe49d9dfc67a23aecdb243947bd856360abe01',
+  },
+  {
+    date: '12-13',
+    at: '2026-12-13T15:07:02Z',
+    type: '分享',
+    title: '最近動態跟著日期走，並從 git 歷史自動同步',
+    href: 'https://github.com/wulsir/long-/commit/3349ee27996badc247797f4334b915b1db8aaaa8',
+  },
   {
     date: '12-13',
     at: '2026-12-13T14:50:19Z',
@@ -363,20 +405,6 @@ export const RECENT_ACTIVITY: ActivityItem[] = [
     type: '分享',
     title: 'refresh homepage and fix recent activity dates (#11)',
     href: 'https://github.com/wulsir/long-/commit/ac1bbb352d45c194aa25fb67100039fa8d44c0ea',
-  },
-  {
-    date: '12-05',
-    at: '2026-12-05T15:24:34Z',
-    type: '分享',
-    title: '更新物理小遊戲為 1205 版本',
-    href: 'https://github.com/wulsir/long-/commit/997515153b7e6997d868eef61cbbb7678c46ac36',
-  },
-  {
-    date: '12-04',
-    at: '2026-12-04T09:40:12Z',
-    type: '更新',
-    title: 'Name existing AI song 天色已暗',
-    href: 'https://github.com/wulsir/long-/commit/ec6b44a7f88c510f191fc73d91ba0d68ec42f03b',
   },
 ];
 
