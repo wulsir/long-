@@ -13,6 +13,7 @@ interface StageProps {
   reading: boolean;
   enter: (index: number) => void;
   arrive: () => void;
+  overview: () => void;
 }
 
 function rendererFor(canvas: HTMLCanvasElement) {
@@ -37,14 +38,16 @@ function softwareGraphics(renderer: WebGLRenderer | null) {
 }
 
 // Drag is measured in "pan units". Horizontally the stage wraps seamlessly, so
-// a swipe keeps turning past the seam; vertically the room tilts through 90°
-// (±45°) and the map runs from just above eye level to straight overhead.
+// a swipe keeps turning past the seam; vertically the room tilts through 180°
+// (±90°, zenith to nadir) and the map runs from just above eye level to
+// straight overhead.
 // ROOM_TILT is in pan units: Terrace turns PITCH_RATE (1.1 rad) per unit, so
-// 0.714 × 1.1 ≈ π/4.
-const ROOM_TILT = Math.PI / 4 / 1.1;
+// 1.428 × 1.1 ≈ π/2.
+const ROOM_TILT = Math.PI / 2 / 1.1;
 const MAP_PITCH = { min: -0.35, max: 1.35 };
-// Room zoom reaches a close-up of the guide and pulls back to the panorama.
-const ZOOM = { room: [0.6, 6.4], map: [0.58, 2.4] };
+// Room zoom reaches a face-hugging close-up of the guide and pulls back past
+// the panorama into the overview where every unit is visible.
+const ZOOM = { room: [0.52, 12], map: [0.58, 2.4] };
 
 const dots = Array.from({ length: 40 }, (_, i) => ({
   left: `${(i * 33.8 + Math.sin(i * 6) * 8 + 14) % 100}%`,
@@ -55,7 +58,7 @@ const dots = Array.from({ length: 40 }, (_, i) => ({
   animationDuration: `${6 + (i % 9)}s`,
 }));
 
-export function StudioStage({ index, map, trip, reading, enter, arrive }: StageProps) {
+export function StudioStage({ index, map, trip, reading, enter, arrive, overview }: StageProps) {
   const stage = useRef<HTMLDivElement>(null);
   const tracer = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
@@ -63,16 +66,16 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
   const canvas = useRef<HTMLCanvasElement>(null);
   const pins = useRef<(HTMLButtonElement | null)[]>([]);
   const glints = useRef<HTMLDivElement>(null);
-  const view = useRef({ index, map, trip, reading, enter, arrive });
+  const view = useRef({ index, map, trip, reading, enter, arrive, overview });
   const [resetId, setResetId] = useState(0);
   const [moved, setMoved] = useState(false);
   const reset = useRef(resetId);
   const station = STATIONS[index];
 
   useLayoutEffect(() => {
-    view.current = { index, map, trip, reading, enter, arrive };
+    view.current = { index, map, trip, reading, enter, arrive, overview };
     reset.current = resetId;
-  }, [index, map, trip, reading, enter, arrive, resetId]);
+  }, [index, map, trip, reading, enter, arrive, overview, resetId]);
 
   useEffect(() => {
     const surface = stage.current!;
@@ -127,7 +130,14 @@ export function StudioStage({ index, map, trip, reading, enter, arrive }: StageP
           : -1;
     }
     function setZoom(value: number) {
-      const [min, max] = view.current.map ? ZOOM.map : ZOOM.room;
+      const v = view.current;
+      const [min, max] = v.map ? ZOOM.map : ZOOM.room;
+      // Pulling back past the room's floor lifts the camera out to the
+      // overview, where every unit of the archipelago is in frame.
+      if (!v.map && value < min && zoomGoal <= min) {
+        v.overview();
+        return;
+      }
       zoomGoal = MathUtils.clamp(value, min, max);
       setMoved(true);
     }

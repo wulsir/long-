@@ -605,7 +605,18 @@
     renderer.setSize(CW, CH); renderer.setClearColor(0x000000, 0);
     const cv = renderer.domElement;
     const placeCanvas = () => { cv.style.cssText = `left:${-(CW - W) / 2}px;bottom:${-PAD}px;width:${CW}px;height:${CH}px`; };
-    placeCanvas();
+    /* 貼臉特寫時她會放大好幾倍：畫布解析度跟著提高，臉才不會糊掉 */
+    let quality = 0;
+    const fit = () => {
+      const dpr = clamp(window.devicePixelRatio || 1, 1, 2);
+      const qMax = Math.max(1, Math.floor(3200 / (Math.max(CW, CH) * dpr)));
+      const q = clamp(Math.round(scale / dpr / 1.4), 1, qMax);
+      if (q === quality) return;
+      quality = q;
+      renderer.setSize(CW * q, CH * q, false);
+      placeCanvas();
+    };
+    fit();
     stage.appendChild(cv);
     const cam = new E.OrthographicCamera(-CW / 2 / ppm, CW / 2 / ppm, (CH - PAD) / ppm, -PAD / ppm, 0.1, 50);
     cam.position.z = 10;
@@ -619,7 +630,7 @@
       resize() {
         ppm = H / span;
         lastPaint = -Infinity;
-        renderer.setSize(CW, CH); placeCanvas();
+        quality = 0; fit();
         cam.left = -CW / 2 / ppm; cam.right = CW / 2 / ppm; cam.top = (CH - PAD) / ppm; cam.bottom = -PAD / ppm;
         cam.updateProjectionMatrix();
       },
@@ -686,7 +697,7 @@
       if (pose?.map && !onMap && !askPending) hideBubble();
       onMap = !!pose?.map;
       const ratio = pose ? Math.max(.01, pose.height / CFG.CHAR_PX) : 1;
-      if (scale !== ratio) { scale = ratio; layoutBox(); }
+      if (scale !== ratio) { scale = ratio; layoutBox(); actor.resize(); }
       if (!pose && projected) {
         x = clamp(x, 0, innerWidth-W); y = floor(); setState('idle'); timer = 1.2;
         stage.style.transform = ''; pet.style.opacity = '';

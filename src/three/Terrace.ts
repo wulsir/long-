@@ -9,8 +9,8 @@ const BASE_FOV = 42;
 const YAW_RATE = 0.92;
 /** drag units → radians of vertical look-around */
 const PITCH_RATE = 1.1;
-/** ±45°: a 90° vertical sweep, from level up to the sky and down to the floor. */
-const PITCH_MAX = Math.PI / 4;
+/** ±90°: a full 180° vertical sweep, from the zenith down to the nadir. */
+const PITCH_MAX = Math.PI / 2;
 /** The ring carries the painting a little past both its edges, so no gap opens
  *  at the horizon; the dome and the cloud sea fill the rest of the sphere. */
 const EDGE = 0.06;
@@ -411,7 +411,7 @@ export class Terrace {
     // view is pixel-for-pixel what it always was, and up close she frames herself.
     const heightBase = Math.min(height * (portrait ? 0.278 : 0.24), portrait ? 187 : 300);
     const raised = portrait && reading;
-    const personHeight = Math.min(heightBase * zoom, h * 1.55);
+    const personHeight = Math.min(heightBase * zoom, h * 4.2);
 
     // Horizontal: spin around the ring. Vertical: tilt across the full 180°.
     let yaw = pan.x * YAW_RATE;
@@ -422,7 +422,7 @@ export class Terrace {
       // Aim at her face, not her feet: at full zoom the camera is looking her in
       // the eye instead of at the floor she stands on. World units are pixels at
       // the ring, so her painted height is literally her height.
-      const head = this.feet.y + heightBase * 0.88;
+      const head = this.feet.y + (personHeight / zoom) * 0.88;
       const reach = Math.max(1, Math.hypot(this.feet.x, this.feet.z));
       yaw += wrapAngle(-Math.atan2(this.feet.x, -this.feet.z) - yaw) * lock;
       pitch += (Math.atan2(head, reach) - pitch) * lock;
