@@ -4222,6 +4222,7 @@ function placePlayerOutsideShop(id){
     P.x = s.x;
     P.z = s.z + 4 + 10 + 22;
     P.yaw = 0; // 面向店外
+    resetPlayerInterpolation();
 }
 
 // 安全網：若主角位於建築碰撞箱內（舊動畫殘留、存檔位置等），推到最近的出口
@@ -4239,7 +4240,7 @@ function unstickPlayer(){
             if(!best || d < best.d) best = {x:cx, z:cz, d};
         }
     }
-    if(best){ P.x = best.x; P.z = best.z; }
+    if(best){ P.x = best.x; P.z = best.z; resetPlayerInterpolation(); }
 }
 
 function getShopDoors(shopKey){
@@ -6717,6 +6718,40 @@ for(let i=0;i<n&&PARTS.length<MAX_PARTICLES;i++){
 }
 }
 const newPlayer=()=>({x:HOME.x,z:HOME.z,y:0,vy:0,vx:0,vz:0,sandT:0,onG:true,face:1,yaw:0,hp:maxHp(),en:maxEn(),atkCd:0,atkT:0,inv:0,hurt:0,dead:false,deadT:0,cd:Object.fromEntries(Object.keys(SKILLS).map(key=>[key,0])),walk:0,retX:0,retZ:0,mesh:null});
+/* 固定步長物理與畫面更新頻率不同時，使用前後狀態插值，避免主角與鏡頭一跳一跳。 */
+let playerInterpValid=false,playerInterpMode='';
+let playerInterpPrevX=0,playerInterpPrevY=0,playerInterpPrevZ=0,playerInterpPrevMeshY=0;
+let playerInterpCurrX=0,playerInterpCurrY=0,playerInterpCurrZ=0,playerInterpCurrMeshY=0;
+let playerRenderX=0,playerRenderY=0,playerRenderZ=0,playerRenderMeshY=0;
+function resetPlayerInterpolation(){
+    playerInterpValid=Boolean(P);playerInterpMode=mode;
+    if(!P)return;
+    playerInterpPrevX=playerInterpCurrX=P.x;
+    playerInterpPrevY=playerInterpCurrY=P.y;
+    playerInterpPrevZ=playerInterpCurrZ=P.z;
+    playerInterpPrevMeshY=playerInterpCurrMeshY=P.mesh&&Number.isFinite(P.mesh.position.y)?P.mesh.position.y:P.y;
+}
+function samplePlayerInterpolation(){
+    if(!P)return;
+    if(!playerInterpValid||playerInterpMode!==mode){resetPlayerInterpolation();return}
+    playerInterpPrevX=playerInterpCurrX;playerInterpPrevY=playerInterpCurrY;playerInterpPrevZ=playerInterpCurrZ;playerInterpPrevMeshY=playerInterpCurrMeshY;
+    playerInterpCurrX=P.x;playerInterpCurrY=P.y;playerInterpCurrZ=P.z;
+    playerInterpCurrMeshY=P.mesh&&Number.isFinite(P.mesh.position.y)?P.mesh.position.y:P.y;
+}
+function updatePlayerRenderPosition(alpha){
+    if(!P)return;
+    if(!playerInterpValid||playerInterpMode!==mode)resetPlayerInterpolation();
+    const t=clamp(Number.isFinite(alpha)?alpha:1,0,1);
+    playerRenderX=playerInterpPrevX+(playerInterpCurrX-playerInterpPrevX)*t;
+    playerRenderY=playerInterpPrevY+(playerInterpCurrY-playerInterpPrevY)*t;
+    playerRenderZ=playerInterpPrevZ+(playerInterpCurrZ-playerInterpPrevZ)*t;
+    playerRenderMeshY=playerInterpPrevMeshY+(playerInterpCurrMeshY-playerInterpPrevMeshY)*t;
+    if(P.mesh){
+        // 死亡動畫會遞減 mesh.position.y；不要讓插值後的座標回灌成下一個模擬狀態。
+        if(P.dead)P.mesh.position.set(playerRenderX,P.mesh.position.y,playerRenderZ);
+        else P.mesh.position.set(playerRenderX,playerRenderMeshY,playerRenderZ);
+    }
+}
 const nearPortal=(x,z,r)=>PORTALS.some(p=>Math.hypot(p.x-x,p.z-z)<r);
 function samplePopulationPosition(spec){
     const x=rr(spec.x[0],spec.x[1]),z=rr(spec.z[0],spec.z[1]),exclusion=spec.avoidLandmark,zone=exclusion&&GAME_CONTENT.zones[exclusion.zone],landmark=zone&&(zone.landmarks||[]).find(item=>item.id===exclusion.id);
@@ -6822,9 +6857,11 @@ function syncHudDom(force){
     const itemRoot=$('hudItems'),items=[['Q','gel','🧪'],['R','battery','🔋'],['T','elixir','💊']];
     items.forEach(([key,item,icon])=>{let node=itemRoot.querySelector(`[data-item="${item}"]`);if(!node){node=document.createElement('span');node.className='hud-item';node.dataset.item=item;itemRoot.appendChild(node)}node.textContent=`${key} ${icon}×${Number(S.inv[item])||0}`});
 }
-function draw(){
-const ar=mode==='arena',iceScene=(ar&&B&&B.iceTrial)||(!ar&&zoneKey(P.x,P.z)==='iceSaltLake');
-const moodKey=iceScene?'ice':ar?'arena':P.x<-550?'grass':P.x<550?'town':'forest';
+function draw(alpha,frameDt){
+updatePlayerRenderPosition(alpha);
+const renderDt=Number.isFinite(frameDt)&&frameDt>0?frameDt:1/60;
+const ar=mode==='arena',iceScene=(ar&&B&&B.iceTrial)||(!ar&&zoneKey(playerRenderX,playerRenderZ)==='iceSaltLake');
+const moodKey=iceScene?'ice':ar?'arena':playerRenderX<-550?'grass':playerRenderX<550?'town':'forest';
 const mood=ZONE_MOODS[moodKey];
 const lT=ACTIVE_MOOD_INIT?0.065:1.0;ACTIVE_MOOD_INIT=true;
 scene.background.lerp(_moodTmp.setHex(mood.bg),lT);
@@ -6840,19 +6877,20 @@ SKY_UNIFORMS.uGround.value.lerp(_moodTmp.setHex(mood.grd),lT);
 SKY_UNIFORMS.uSunColor.value.lerp(_moodTmp.setHex(mood.sunC),lT);
 SKY_UNIFORMS.uCloudAlpha.value+=(mood.cloud-SKY_UNIFORMS.uCloudAlpha.value)*lT;
 SKY_UNIFORMS.uTime.value=T;
-SKY_DOME.position.set(P.x,0,P.z);
+SKY_DOME.position.set(playerRenderX,0,playerRenderZ);
 HORIZON_RING.apron.material.color.lerp(_moodTmp.setHex(mood.apron),lT);
 HORIZON_RING.grp.visible=!ar;
-AMBIENT_FX.pts.position.set(P.x,0,P.z);
+AMBIENT_FX.pts.position.set(playerRenderX,0,playerRenderZ);
 AMBIENT_FX.uniforms.uTime.value=T;
 AMBIENT_FX.uniforms.uColor.value.lerp(_moodTmp.setHex(mood.partC),lT);
 AMBIENT_FX.uniforms.uSize.value+=(mood.partS-AMBIENT_FX.uniforms.uSize.value)*lT;
 AMBIENT_FX.uniforms.uOpacity.value+=(mood.partO-AMBIENT_FX.uniforms.uOpacity.value)*lT;
 for(let li=0;li<V2_PLAZA_LANTERN_LIGHTS.length;li++){const ll=V2_PLAZA_LANTERN_LIGHTS[li];ll.pl.intensity=0.68+Math.sin(T*3.1+ll.phase)*0.11;}
-const closeT=clamp((90-camDist)/64,0,1),lookY=P.y+22+closeT*12;
-const cx=P.x+Math.sin(camYaw)*Math.cos(camPitch)*camDist,cy=lookY+2+Math.sin(camPitch)*camDist,cz=P.z+Math.cos(camYaw)*Math.cos(camPitch)*camDist;
-cam.position.lerp(tv.set(cx,cy,cz),0.2);cam.lookAt(P.x,lookY,P.z);
-dirLight.position.set(P.x+200,450,P.z+250);dirLight.target.position.set(P.x,0,P.z);dirLight.target.updateMatrixWorld();
+const closeT=clamp((90-camDist)/64,0,1),lookY=playerRenderY+22+closeT*12;
+const cx=playerRenderX+Math.sin(camYaw)*Math.cos(camPitch)*camDist,cy=lookY+2+Math.sin(camPitch)*camDist,cz=playerRenderZ+Math.cos(camYaw)*Math.cos(camPitch)*camDist;
+const cameraBlend=1-Math.exp(-13.4*renderDt);
+cam.position.lerp(tv.set(cx,cy,cz),cameraBlend);cam.lookAt(playerRenderX,lookY,playerRenderZ);
+dirLight.position.set(playerRenderX+200,450,playerRenderZ+250);dirLight.target.position.set(playerRenderX,0,playerRenderZ);dirLight.target.updateMatrixWorld();
 PORTAL_M.forEach((t,i)=>t.rotation.y=T*2+i);updateResonanceStoneCircle();
 renderer.render(scene,cam);g.clearRect(0,0,W,H);
 if(!ar){Object.values(SHOPS).forEach(s=>{if(Math.hypot(s.x-P.x,s.z-P.z)<550){const p=proj3(s.x,s.h+18,s.z-10);if(p.v)txt(s.sign,p.x,p.y,12,'#ffe9a0','center')}});
@@ -7065,7 +7103,7 @@ if(m.hp<=0){m.dead=true;m.rt=PHYSICS_COMBAT.monsterRespawnSeconds;if(m.mesh)m.me
 function hurtPlayer(d,dir){if(P.inv>0||P.dead)return false;hitFlash(P);const dmg=Math.max(PHYSICS_COMBAT.playerDamageMinimum,d-ARMORS[S.armor].def);P.hp-=dmg;P.inv=PHYSICS_COMBAT.playerInvulnerabilitySeconds;P.hurt=PHYSICS_COMBAT.playerHurtSeconds;P.x=clamp(P.x+dir*PHYSICS_COMBAT.playerHurtKnockback,bounds().x1,bounds().x2);ftxt(P.x,P.z,'-'+dmg,'#ff7070');if(P.hp<=0)killPlayer();return true}
 function selfDamage(n){P.hp-=n;ftxt(P.x,P.z,'-'+n,'#ff7070');if(P.hp<=0)killPlayer()}
 function killPlayer(){P.hp=0;P.dead=true;P.deadT=PHYSICS_COMBAT.playerDeathRespawnSeconds;const l=Math.floor(S.gold*PHYSICS_COMBAT.playerDeathGoldLossFraction);S.gold-=l;if(B&&B.iceTrial){S.iceTrial.bossFailures++;toast('❄️ 冰冠挑戰失敗：已記錄，可回鹽晶風門重試。失去 '+l+' G');if(window.CueGameAudio)window.CueGameAudio.playIceCue('failure')}else toast('💀 你失去了 '+l+' G（10%）');saveGame()}
-function respawn(){if(B&&B.telegraph)actorGrp.remove(B.telegraph.group);if(B&&B.mesh)actorGrp.remove(B.mesh);mode='field';B=null;P.x=HOME.x;P.z=HOME.z;P.y=0;P.vx=P.vz=0;P.sandT=0;P.hp=maxHp();P.en=maxEn();P.dead=false;P.inv=PHYSICS_COMBAT.playerRespawnInvulnerabilitySeconds;lastZone='town';banner('🏠 回到原理鎮');saveGame()}
+function respawn(){if(B&&B.telegraph)actorGrp.remove(B.telegraph.group);if(B&&B.mesh)actorGrp.remove(B.mesh);mode='field';B=null;P.x=HOME.x;P.z=HOME.z;P.y=0;P.vx=P.vz=0;P.sandT=0;P.hp=maxHp();P.en=maxEn();P.dead=false;P.inv=PHYSICS_COMBAT.playerRespawnInvulnerabilitySeconds;lastZone='town';banner('🏠 回到原理鎮');resetPlayerInterpolation();saveGame()}
 function skill(k){if(P.dead||DLG)return;const cost=COST[k];if(P.cd[k]>0)return toast('冷卻中 '+P.cd[k].toFixed(1)+'s');if(P.en<cost)return toast('⚡ 能量不足（需 '+cost+' J）');
 const av=atkVal(),ar=mode==='arena'&&B&&!B.dead,fx=Math.sin(P.yaw),fz=Math.cos(P.yaw);
 const near=(ph,r)=>mode==='field'?MONS.filter(m=>!m.dead&&MT[m.type].phys===ph&&Math.hypot(m.x-P.x,m.z-P.z)<r):[];
@@ -7180,8 +7218,8 @@ if(!P.dead){b.x+=dx/d*sp*dt;b.z+=dz/d*sp*dt}b.x=clamp(b.x,ARENA.x1,ARENA.x2);b.z
 b.mesh.position.set(b.x,Math.sin(T*3)*4,b.z);b.mesh.rotation.y=Math.atan2(dx,dz);
 if(!P.dead&&d<PHYSICS_COMBAT.bossAttackRadius&&b.cd<=0&&hurtPlayer(bd.dmg,dx>0?1:-1))b.cd=PHYSICS_COMBAT.bossAttackCooldownSeconds}
 function enterPortal(i){if(bossLocked(i))return toast(BOSSES[i].lockMessage||'🔒 尚未滿足進入條件。');
-const p=PORTALS[i],iceTrial=i===0&&Array.isArray(BOSSES[i].phases);mode='arena';lastZone='arena';P.retX=p.x;P.retZ=p.z+60;P.x=iceTrial?ICE_BOSS_START.x:ARENA_START.x;P.z=iceTrial?ICE_BOSS_START.z:ARENA_START.z;P.y=0;P.vx=P.vz=0;P.yaw=iceTrial?Math.PI:0;B=makeBoss(i,iceTrial);if(iceTrial)S.iceTrial.bossAttempts++;banner('⚔️ 挑戰：'+BOSSES[i].n+(iceTrial?'｜階段 1/3':'') );if(iceTrial&&window.CueGameAudio)window.CueGameAudio.playIceCue('arrival');saveGame()}
-function leaveArena(){if(B&&B.telegraph)actorGrp.remove(B.telegraph.group);if(B&&B.mesh)actorGrp.remove(B.mesh);mode='field';B=null;P.x=P.retX;P.z=P.retZ;P.vx=P.vz=0;P.sandT=0;lastZone=zoneKey(P.x,P.z);saveGame()}
+const p=PORTALS[i],iceTrial=i===0&&Array.isArray(BOSSES[i].phases);mode='arena';lastZone='arena';P.retX=p.x;P.retZ=p.z+60;P.x=iceTrial?ICE_BOSS_START.x:ARENA_START.x;P.z=iceTrial?ICE_BOSS_START.z:ARENA_START.z;P.y=0;P.vx=P.vz=0;P.yaw=iceTrial?Math.PI:0;B=makeBoss(i,iceTrial);if(iceTrial)S.iceTrial.bossAttempts++;banner('⚔️ 挑戰：'+BOSSES[i].n+(iceTrial?'｜階段 1/3':'') );if(iceTrial&&window.CueGameAudio)window.CueGameAudio.playIceCue('arrival');resetPlayerInterpolation();saveGame()}
+function leaveArena(){if(B&&B.telegraph)actorGrp.remove(B.telegraph.group);if(B&&B.mesh)actorGrp.remove(B.mesh);mode='field';B=null;P.x=P.retX;P.z=P.retZ;P.vx=P.vz=0;P.sandT=0;lastZone=zoneKey(P.x,P.z);resetPlayerInterpolation();saveGame()}
 /* ===== 迴圈更新 ===== */
 function updatePlayer(dt){const p=P;for(const k in p.cd)p.cd[k]=Math.max(0,p.cd[k]-dt);p.atkCd=Math.max(0,p.atkCd-dt);p.atkT=Math.max(0,p.atkT-dt);p.inv=Math.max(0,p.inv-dt);p.hurt=Math.max(0,p.hurt-dt);p.sandT=Math.max(0,p.sandT-dt);
 if(p.dead){p.deadT-=dt;p.mesh.rotation.z=Math.min(1.5,p.mesh.rotation.z+dt*7);p.mesh.position.y=Math.max(-6,p.mesh.position.y-dt*18);if(p.deadT<=0){p.mesh.rotation.z=0;p.mesh.position.y=0;respawn()}return}
@@ -7276,6 +7314,7 @@ function update(dt){
     if(mode==='field')updateMonsters(dt);else updateBoss(dt);
     updateActorVisibility();updateProj(dt);updateFx(dt);bannerT-=dt;toastT-=dt;saveTimer+=dt;
     if(saveTimer>10){saveTimer=0;saveGame()}
+    samplePlayerInterpolation();
 }
 const FIXED_DT=1/PHYSICS_VALUES.fixedStepHz,MAX_SIM_STEPS=PHYSICS_VALUES.maxSimSteps,MAX_FRAME_DELTA=PHYSICS_VALUES.maxFrameDelta;let simAccumulator=0,simStepsLastFrame=0,simDroppedSeconds=0;
 function loop(ts){
@@ -7290,7 +7329,7 @@ if(started){
     try{
         while(simAccumulator>=FIXED_DT&&simStepsLastFrame<MAX_SIM_STEPS){update(FIXED_DT);simAccumulator-=FIXED_DT;simStepsLastFrame++}
         if(simAccumulator>=FIXED_DT){simDroppedSeconds+=simAccumulator;simAccumulator=0}
-        draw();
+        draw(simAccumulator/FIXED_DT,frameDt);
     }catch(e){showErr(e)}
 }else{simAccumulator=0;simStepsLastFrame=0}
 if(window.PHYSICS_GAME_PROFILER)window.PHYSICS_GAME_PROFILER.tick(ts);
@@ -7355,7 +7394,7 @@ document.querySelectorAll('.ab').forEach(b=>b.addEventListener('pointerdown',e=>
 $('shopList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.a==='buy')buy(b.dataset.k);else if(b.dataset.a==='equip')equip(b.dataset.k)});
 $('shopClose').addEventListener('click',()=>{clearKeys();closeShop();try{$('gl').focus({preventScroll:true});}catch(_){}});
 $('hudDialogContinue').addEventListener('click',()=>{if(DLG)interact();});
-function startWorld(){try{clearKeys();seed=20240911;syncIceTrialLabCompletion();P=newPlayer();B=null;lastRequestedRegion='';if(window.CueGameAudio)window.CueGameAudio.begin(zoneKey(P.x,P.z));genWorld();buildBlocks();build3DWorld();mode='field';DLG=null;shopId=null;T=0;started=true;if(window.PHYSICS_GAME_PROFILER)window.PHYSICS_GAME_PROFILER.markGameReady();if(window.CueGameAudio)window.CueGameAudio.unlock();$('hudOverlay').classList.remove('hidden');$('start').classList.add('hidden');lastZone='town';banner(ZN.town);simAccumulator=0;lastTs=0;saveGame();setTimeout(()=>{try{$('gl').focus({preventScroll:true});}catch(_){}},30)}catch(e){showErr(e)}}
+function startWorld(){try{clearKeys();seed=20240911;syncIceTrialLabCompletion();P=newPlayer();B=null;lastRequestedRegion='';if(window.CueGameAudio)window.CueGameAudio.begin(zoneKey(P.x,P.z));genWorld();buildBlocks();build3DWorld();mode='field';DLG=null;shopId=null;T=0;started=true;if(window.PHYSICS_GAME_PROFILER)window.PHYSICS_GAME_PROFILER.markGameReady();if(window.CueGameAudio)window.CueGameAudio.unlock();$('hudOverlay').classList.remove('hidden');$('start').classList.add('hidden');lastZone='town';banner(ZN.town);simAccumulator=0;lastTs=0;resetPlayerInterpolation();saveGame();setTimeout(()=>{try{$('gl').focus({preventScroll:true});}catch(_){}},30)}catch(e){showErr(e)}}
 $('bNew').addEventListener('click',()=>{S=newSave();startWorld()});
 $('bCont').addEventListener('click',()=>{S=loadSave();startWorld()});
 try{if(hasStoredSave())$('bCont').disabled=false}catch(e){}
