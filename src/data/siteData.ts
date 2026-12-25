@@ -106,7 +106,7 @@ export const FEATURED_LINKS: FeaturedLink[] = [
         label: '工作流 AI',
         children: [
           { label: 'Hermes agent', href: 'https://hermes-agent.nousresearch.com/' },
-          { label: 'Manus', href: 'https://manus.im/' },
+          { label: 'Muse', href: 'https://ai.meta.com/muse/' },
         ],
       },
     ],
@@ -320,15 +320,36 @@ export interface ActivityItem {
 }
 
 /** Last date the list was refreshed by scripts/sync-activity.mjs. */
-export const RECENT_ACTIVITY_SYNCED = '2026-12-15';
+export const RECENT_ACTIVITY_SYNCED = '2026-12-25';
 
 export const RECENT_ACTIVITY: ActivityItem[] = [
+  {
+    date: '12-23',
+    at: '2026-12-23T12:44:37Z',
+    type: '分享',
+    title: '網站的物理小遊戲換成村莊低矮圍籬版（1222 Blender 場景優化 v2）',
+    href: 'https://github.com/wulsir/long-/commit/23f693b40879c3424d782100096e17dcd755b638',
+  },
+  {
+    date: '12-15',
+    at: '2026-12-15T14:45:28Z',
+    type: '更新',
+    title: '更新「最近動態」：補上加入第3首AI歌手歌曲紀錄',
+    href: 'https://github.com/wulsir/long-/commit/5d9cca8150ba582dd23080cf1aeb8511651ecd67',
+  },
   {
     date: '12-15',
     at: '2026-12-15T14:44:13Z',
     type: '更新',
     title: '加入第3首AI歌手歌曲為 AI 歌曲第三首',
     href: 'https://github.com/wulsir/long-/commit/75d5106b88f85d607ad26bc87eafeb87db80a835',
+  },
+  {
+    date: '12-15',
+    at: '2026-12-15T12:10:07Z',
+    type: '更新',
+    title: '更新「最近動態」單元：同步 git 歷史至 12-15',
+    href: 'https://github.com/wulsir/long-/commit/ea5408c1b400663b99e7ff9907d8d42c0dea3f6c',
   },
   {
     date: '12-15',
@@ -385,27 +406,6 @@ export const RECENT_ACTIVITY: ActivityItem[] = [
     type: '更新',
     title: '以 360° 版本取代整站，專案上移至 repo 根目錄',
     href: 'https://github.com/wulsir/long-/commit/a4a21ba723333ddf3f6e75fdb4853830526d543d',
-  },
-  {
-    date: '12-13',
-    at: '2026-12-13T13:39:47Z',
-    type: '分享',
-    title: '360° 全景房間、星空穹頂與臉部特寫鏡頭',
-    href: 'https://github.com/wulsir/long-/commit/d447f794b962cb800f5b9e850445bace3d261616',
-  },
-  {
-    date: '12-08',
-    at: '2026-12-08T04:12:42Z',
-    type: '分享',
-    title: '統一全站 30 句女主角巡場台詞音軌為 zh-TW-HsiaoChenNeural',
-    href: 'https://github.com/wulsir/long-/commit/5370212dc7b53d02440220d41890085d7cfdc200',
-  },
-  {
-    date: '12-06',
-    at: '2026-12-06T07:32:19Z',
-    type: '更新',
-    title: 'restore nested AI songs menu',
-    href: 'https://github.com/wulsir/long-/commit/19cc2b012adad78b226308ebec51528c9dd947f0',
   },
 ];
 
