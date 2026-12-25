@@ -324,6 +324,20 @@ export const RECENT_ACTIVITY_SYNCED = '2026-12-25';
 
 export const RECENT_ACTIVITY: ActivityItem[] = [
   {
+    date: '12-25',
+    at: '2026-12-25T07:12:26Z',
+    type: '更新',
+    title: 'Fix physics game character movement stutter',
+    href: 'https://github.com/wulsir/long-/commit/a0cee5cb7d14a13cf4241e64e5e580f551b25a06',
+  },
+  {
+    date: '12-25',
+    at: '2026-12-25T06:43:57Z',
+    type: '分享',
+    title: '免費 AI 資源的工作流 AI 選項 Manus 改為 Muse，並同步最近動態',
+    href: 'https://github.com/wulsir/long-/commit/f9341ae056861895156163af45c338dfd4d07c66',
+  },
+  {
     date: '12-23',
     at: '2026-12-23T12:44:37Z',
     type: '分享',
@@ -392,20 +406,6 @@ export const RECENT_ACTIVITY: ActivityItem[] = [
     type: '分享',
     title: '最近動態跟著日期走，並從 git 歷史自動同步',
     href: 'https://github.com/wulsir/long-/commit/3349ee27996badc247797f4334b915b1db8aaaa8',
-  },
-  {
-    date: '12-13',
-    at: '2026-12-13T14:50:19Z',
-    type: '更新',
-    title: '找回物理小遊戲與作品集內容，上下視角改為 ±45°（共 90°）',
-    href: 'https://github.com/wulsir/long-/commit/9a017425c897d3a5c8d4e47192e48f5f7ec217f0',
-  },
-  {
-    date: '12-13',
-    at: '2026-12-13T14:29:23Z',
-    type: '更新',
-    title: '以 360° 版本取代整站，專案上移至 repo 根目錄',
-    href: 'https://github.com/wulsir/long-/commit/a4a21ba723333ddf3f6e75fdb4853830526d543d',
   },
 ];
 
